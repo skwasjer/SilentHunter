@@ -1,10 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Numerics;
-using System.Threading.Tasks;
+﻿using System.Numerics;
 using SilentHunter.FileFormats.Extensions;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -87,221 +83,232 @@ public sealed class ModelChunk : DatChunk
     public override bool SupportsId { get => true; }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+
+        Type = await reader.ReadStructAsync<ModelType>(cancellationToken).ConfigureAwait(false);
+
+        (Vector3[] vertices, ushort[] vertexIndices, ushort[] textureIndices, byte[] materialIndices) = await LoadMeshAsync(reader, cancellationToken).ConfigureAwait(false);
+        Vertices = vertices;
+        VertexIndices = vertexIndices;
+        TextureIndices = [new UvMap { Channel = PrimaryChannelIndex, TextureIndices = textureIndices }];
+        MaterialIndices = materialIndices;
+
+        TextureCoordinates = await ReadTextureCoordinatesAsync(reader, cancellationToken).ConfigureAwait(false);
+
+        // Loop any remaining data. First 4 bytes per segment are a descriptor.
+        while (stream.Position < stream.Length)
         {
-            Id = reader.ReadUInt64();
-
-            Type = reader.ReadStruct<ModelType>();
-
-            LoadMesh(reader, out Vector3[] vertices, out ushort[] vertexIndices, out ushort[] textureIndices, out byte[] materialIndices);
-            Vertices = vertices;
-            VertexIndices = vertexIndices;
-            TextureIndices = [new UvMap { Channel = PrimaryChannelIndex, TextureIndices = textureIndices }];
-            MaterialIndices = materialIndices;
-
-            TextureCoordinates = ReadTextureCoordinates(reader).ToArray();
-
-            // Loop any remaining data. First 4 bytes per segment are a descriptor.
-            while (stream.Position < stream.Length)
+            cancellationToken.ThrowIfCancellationRequested();
+            Enum.TryParse(await reader.ReadStringAsync(4, cancellationToken).ConfigureAwait(false), true, out MeshDataDescriptor descriptor);
+            switch (descriptor)
             {
-                Enum.TryParse(reader.ReadString(4), true, out MeshDataDescriptor descriptor);
-                switch (descriptor)
-                {
-                    case MeshDataDescriptor.TMAP:
-                        TextureIndices = TextureIndices.Concat(ReadUvMaps(reader, VertexIndices.Count)).ToArray();
-                        break;
+                case MeshDataDescriptor.TMAP:
+                    TextureIndices =
+                    [
+                        .. TextureIndices,
+                        .. await ReadUvMapsAsync(reader, VertexIndices.Count, cancellationToken).ConfigureAwait(false)
+                    ];
+                    break;
 
-                    case MeshDataDescriptor.NORM:
-                        Normals = ReadNormals(reader, Vertices.Count).ToArray();
-                        break;
+                case MeshDataDescriptor.NORM:
+                    Normals = await ReadNormalsAsync(reader, Vertices.Count, cancellationToken).ConfigureAwait(false);
+                    break;
 
-                    default:
-                        throw new SilentHunterParserException($"Unexpected descriptor '{descriptor}'.");
-                }
+                default:
+                    throw new SilentHunterParserException($"Unexpected descriptor '{descriptor}'.");
             }
         }
-
-        return Task.CompletedTask;
     }
 
-    private static void LoadMesh
-    (
-        BinaryReader reader,
-        out Vector3[] vertices,
-        out ushort[] vertexIndices,
-        out ushort[] textureIndices,
-        out byte[] materialIndices)
+    private static async Task<(Vector3[] Vertices, ushort[] VertexIndices, ushort[] TextureIndices, byte[] MaterialIndices)> LoadMeshAsync(AsyncBinaryReader reader, CancellationToken cancellationToken)
     {
         // Read vertices.
-        int vertexCount = reader.ReadInt32();
-        vertices = new Vector3[vertexCount];
+        int vertexCount = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        var vertices = new Vector3[vertexCount];
         for (int i = 0; i < vertices.Length; i++)
         {
-            vertices[i] = reader.ReadStruct<Vector3>();
+            cancellationToken.ThrowIfCancellationRequested();
+            vertices[i] = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
         }
 
         // Read faces, texture indices and material index.
-        int faceCount = reader.ReadInt32();
+        int faceCount = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
         int vertexIndexCount = faceCount * 3;
-        vertexIndices = new ushort[vertexIndexCount];
-        textureIndices = new ushort[vertexIndexCount];
-        materialIndices = new byte[faceCount];
+        var vertexIndices = new ushort[vertexIndexCount];
+        var textureIndices = new ushort[vertexIndexCount];
+        var materialIndices = new byte[faceCount];
         for (int i = 0; i < vertexIndices.Length; i += 3)
         {
-            vertexIndices[i] = reader.ReadUInt16();
-            vertexIndices[i + 1] = reader.ReadUInt16();
-            vertexIndices[i + 2] = reader.ReadUInt16();
-            textureIndices[i] = reader.ReadUInt16();
-            textureIndices[i + 1] = reader.ReadUInt16();
-            textureIndices[i + 2] = reader.ReadUInt16();
-            materialIndices[i / 3] = reader.ReadByte();
+            cancellationToken.ThrowIfCancellationRequested();
+            vertexIndices[i] = await reader.ReadUInt16Async(cancellationToken).ConfigureAwait(false);
+            vertexIndices[i + 1] = await reader.ReadUInt16Async(cancellationToken).ConfigureAwait(false);
+            vertexIndices[i + 2] = await reader.ReadUInt16Async(cancellationToken).ConfigureAwait(false);
+            textureIndices[i] = await reader.ReadUInt16Async(cancellationToken).ConfigureAwait(false);
+            textureIndices[i + 1] = await reader.ReadUInt16Async(cancellationToken).ConfigureAwait(false);
+            textureIndices[i + 2] = await reader.ReadUInt16Async(cancellationToken).ConfigureAwait(false);
+            materialIndices[i / 3] = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        return (vertices, vertexIndices, textureIndices, materialIndices);
     }
 
-    private static IEnumerable<Vector2> ReadTextureCoordinates(BinaryReader reader)
+    private static async Task<Vector2[]> ReadTextureCoordinatesAsync(AsyncBinaryReader reader, CancellationToken cancellationToken)
     {
         // Read texture coordinates.
-        var tc = new Vector2[reader.ReadInt32()];
-        for (int i = 0; i < tc.Length; i++)
+        var textureCoordinates = new Vector2[await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false)];
+        for (int i = 0; i < textureCoordinates.Length; i++)
         {
-            tc[i] = reader.ReadStruct<Vector2>();
+            cancellationToken.ThrowIfCancellationRequested();
+            textureCoordinates[i] = await reader.ReadStructAsync<Vector2>(cancellationToken).ConfigureAwait(false);
         }
 
-        return tc;
+        return textureCoordinates;
     }
 
-    private static IEnumerable<UvMap> ReadUvMaps(BinaryReader reader, int vertexCount)
+    private static async Task<UvMap[]> ReadUvMapsAsync(AsyncBinaryReader reader, int vertexCount, CancellationToken cancellationToken)
     {
-        ushort[] GetTextureIndices()
+        byte mapCount = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+
+        var uvMaps = new UvMap[mapCount];
+        for (int i = 0; i < uvMaps.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            byte channel = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
             ushort[] textureIndices = new ushort[vertexCount];
-            for (int i = 0; i < vertexCount; i++)
+            for (int j = 0; j < textureIndices.Length; j++)
             {
-                textureIndices[i] = reader.ReadUInt16();
+                cancellationToken.ThrowIfCancellationRequested();
+                textureIndices[j] = await reader.ReadUInt16Async(cancellationToken).ConfigureAwait(false);
             }
 
-            return textureIndices;
+            uvMaps[i] = new UvMap
+            {
+                Channel = channel,
+                TextureIndices = textureIndices
+            };
         }
 
-        // Get map channel count.
-        byte mapCount = reader.ReadByte();
-        for (int i = 0; i < mapCount; i++)
-        {
-            yield return new UvMap { Channel = reader.ReadByte(), TextureIndices = GetTextureIndices() };
-        }
+        return uvMaps;
     }
 
-    private static IEnumerable<Vector3> ReadNormals(BinaryReader reader, int vertexCount)
+    private static async Task<Vector3[]> ReadNormalsAsync(AsyncBinaryReader reader, int vertexCount, CancellationToken cancellationToken)
     {
-        // Read a Vector3 per vertex.
-        var verts = new Vector3[vertexCount];
-        for (int i = 0; i < vertexCount; i++)
+        var normals = new Vector3[vertexCount];
+        for (int i = 0; i < normals.Length; i++)
         {
-            verts[i] = reader.ReadStruct<Vector3>();
+            cancellationToken.ThrowIfCancellationRequested();
+            normals[i] = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
         }
 
-        return verts;
+        return normals;
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
-        {
-            writer.Write(Id);
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-            writer.WriteStruct(Type);
+        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
 
-            UvMap uvMap = TextureIndices.Any(ti => ti.Channel == PrimaryChannelIndex)
-                ? TextureIndices.First(ti => ti.Channel == PrimaryChannelIndex)
-                : TextureIndices.First();
-            WriteMesh(writer, Vertices, VertexIndices, uvMap.TextureIndices ?? new ushort[0], MaterialIndices);
+        await writer.WriteStructAsync(Type, cancellationToken).ConfigureAwait(false);
 
-            WriteTextureCoordinates(writer, TextureCoordinates);
+        UvMap uvMap = TextureIndices.Any(ti => ti.Channel == PrimaryChannelIndex)
+            ? TextureIndices.First(ti => ti.Channel == PrimaryChannelIndex)
+            : TextureIndices.First();
+        await WriteMeshAsync(writer, Vertices, VertexIndices, uvMap.TextureIndices ?? Array.Empty<ushort>(), MaterialIndices, cancellationToken).ConfigureAwait(false);
 
-            WriteUvMaps(writer, TextureIndices);
+        await WriteTextureCoordinatesAsync(writer, TextureCoordinates, cancellationToken).ConfigureAwait(false);
 
-            WriteNormals(writer, Normals);
-        }
+        await WriteUvMapsAsync(writer, TextureIndices, cancellationToken).ConfigureAwait(false);
 
-        return Task.CompletedTask;
+        await WriteNormalsAsync(writer, Normals, cancellationToken).ConfigureAwait(false);
     }
 
-    private static void WriteMesh
+    private static async Task WriteMeshAsync
     (
-        BinaryWriter writer,
+        AsyncBinaryWriter writer,
         ICollection<Vector3> vertices,
         IList<ushort> vertexIndices,
         IList<ushort> textureIndices,
-        IList<byte> materialIndices)
+        IList<byte> materialIndices,
+        CancellationToken cancellationToken)
     {
-        writer.Write(vertices.Count);
+        await writer.WriteInt32Async(vertices.Count, cancellationToken).ConfigureAwait(false);
         foreach (Vector3 vector in vertices)
         {
-            writer.WriteStruct(vector);
+            cancellationToken.ThrowIfCancellationRequested();
+            await writer.WriteStructAsync(vector, cancellationToken).ConfigureAwait(false);
         }
 
         int faceCount = vertexIndices.Count / 3;
-        writer.Write(faceCount);
+        await writer.WriteInt32Async(faceCount, cancellationToken).ConfigureAwait(false);
 
         for (int i = 0; i < vertexIndices.Count; i += 3)
         {
-            writer.Write(vertexIndices[i]);
-            writer.Write(vertexIndices[i + 1]);
-            writer.Write(vertexIndices[i + 2]);
-            writer.Write(textureIndices[i]);
-            writer.Write(textureIndices[i + 1]);
-            writer.Write(textureIndices[i + 2]);
-            writer.Write(materialIndices[i / 3]);
+            cancellationToken.ThrowIfCancellationRequested();
+            await writer.WriteUInt16Async(vertexIndices[i], cancellationToken).ConfigureAwait(false);
+            await writer.WriteUInt16Async(vertexIndices[i + 1], cancellationToken).ConfigureAwait(false);
+            await writer.WriteUInt16Async(vertexIndices[i + 2], cancellationToken).ConfigureAwait(false);
+            await writer.WriteUInt16Async(textureIndices[i], cancellationToken).ConfigureAwait(false);
+            await writer.WriteUInt16Async(textureIndices[i + 1], cancellationToken).ConfigureAwait(false);
+            await writer.WriteUInt16Async(textureIndices[i + 2], cancellationToken).ConfigureAwait(false);
+            await writer.WriteByteAsync(materialIndices[i / 3], cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static void WriteTextureCoordinates(BinaryWriter writer, ICollection<Vector2> textureCoordinates)
+    private static async Task WriteTextureCoordinatesAsync(AsyncBinaryWriter writer, ICollection<Vector2> textureCoordinates, CancellationToken cancellationToken)
     {
-        writer.Write(textureCoordinates.Count);
+        await writer.WriteInt32Async(textureCoordinates.Count, cancellationToken).ConfigureAwait(false);
         foreach (Vector2 texV in textureCoordinates)
         {
-            writer.WriteStruct(texV);
+            cancellationToken.ThrowIfCancellationRequested();
+            await writer.WriteStructAsync(texV, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static void WriteUvMaps(BinaryWriter writer, ICollection<UvMap> textureIndices)
+    private static async Task WriteUvMapsAsync(AsyncBinaryWriter writer, ICollection<UvMap> textureIndices, CancellationToken cancellationToken)
     {
-        if (textureIndices.Count <= 1)
+        if (textureIndices is not { Count: > 1 })
         {
             return;
         }
 
-        writer.Write(MeshDataDescriptor.TMAP.ToString(), false);
+        await writer.WriteStringAsync(nameof(MeshDataDescriptor.TMAP), false, cancellationToken).ConfigureAwait(false);
 
         // Write number of channels.
-        writer.Write((byte)(textureIndices.Count - 1));
+        await writer.WriteByteAsync((byte)(textureIndices.Count - 1), cancellationToken).ConfigureAwait(false);
 
         // Write indices for all channels except the first (since this channel is saved with SaveMesh).
         foreach (UvMap uvMap in textureIndices.Skip(1))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Write map channel index.
-            writer.Write(uvMap.Channel);
+            await writer.WriteByteAsync(uvMap.Channel, cancellationToken).ConfigureAwait(false);
             foreach (ushort index in uvMap.TextureIndices)
             {
-                writer.Write(index);
+                cancellationToken.ThrowIfCancellationRequested();
+                await writer.WriteUInt16Async(index, cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
-    private static void WriteNormals(BinaryWriter writer, ICollection<Vector3> normals)
+    private static async Task WriteNormalsAsync(AsyncBinaryWriter writer, ICollection<Vector3> normals, CancellationToken cancellationToken)
     {
-        if (normals == null || normals.Count <= 0)
+        if (normals is not { Count: > 0 })
         {
             return;
         }
 
-        writer.Write(MeshDataDescriptor.NORM.ToString(), false);
+        await writer.WriteStringAsync(nameof(MeshDataDescriptor.NORM), false, cancellationToken).ConfigureAwait(false);
         foreach (Vector3 normal in normals)
         {
-            writer.WriteStruct(normal);
+            cancellationToken.ThrowIfCancellationRequested();
+            await writer.WriteStructAsync(normal, cancellationToken).ConfigureAwait(false);
         }
     }
 }

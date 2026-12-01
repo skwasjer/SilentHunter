@@ -1,7 +1,5 @@
-﻿using System;
-using System.Drawing;
-using System.IO;
-using System.Threading.Tasks;
+﻿using System.Drawing;
+using SilentHunter.Testing.IO;
 
 namespace SilentHunter.FileFormats.Off;
 
@@ -38,7 +36,7 @@ public class OffFileTests
 
         // Act
         using var ms = new MemoryStream(OffFileSingleCharData);
-        await _sut.LoadAsync(ms);
+        await _sut.LoadAsync(ms, TestContext.Current.CancellationToken);
 
         // Assert
         _sut.Should()
@@ -46,5 +44,88 @@ public class OffFileTests
             .Which.Should()
             .NotBeSameAs(ch)
             .And.BeEquivalentTo(OffFileSingleChar);
+    }
+
+    [Fact]
+    public async Task LoadAsync_should_cancel_during_async_read_without_wrapping_cancellation()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(OffFileSingleCharData, cancellationTokenSource);
+
+        // Act
+        Func<Task> action = () => _sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task LoadAsync_should_honor_pre_cancelled_token_without_clearing_items()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+        var existingCharacter = new OffCharacter { Character = 'B' };
+        _sut.Add(existingCharacter);
+        using var stream = new MemoryStream(OffFileSingleCharData);
+
+        // Act
+        Func<Task> action = () => _sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        _sut.Should().ContainSingle().Which.Should().BeSameAs(existingCharacter);
+        stream.Position.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SaveAsync_should_cancel_during_async_write_without_wrapping_cancellation()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource);
+        _sut.Add(OffFileSingleChar);
+
+        // Act
+        Func<Task> action = () => _sut.SaveAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task SaveAsync_should_honor_pre_cancelled_token_without_writing()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+        using var stream = new MemoryStream();
+        _sut.Add(OffFileSingleChar);
+
+        // Act
+        Func<Task> action = () => _sut.SaveAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        stream.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SaveAsync_should_preserve_fixture_bytes_and_round_trip_with_cancellation_support()
+    {
+        using var stream = new MemoryStream();
+        _sut.CharacterSpacing = new Point(2, 4);
+        _sut.Add(OffFileSingleChar);
+
+        // Act
+        await _sut.SaveAsync(stream, TestContext.Current.CancellationToken);
+
+        // Assert
+        stream.ToArray().Should().Equal(OffFileSingleCharData);
+        stream.Position = 0;
+        var loadedFile = new OffFile();
+        // Act
+        await loadedFile.LoadAsync(stream, TestContext.Current.CancellationToken);
+
+        // Assert
+        loadedFile.CharacterSpacing.Should().Be(new Point(2, 4));
+        loadedFile.Should().ContainSingle().Which.Should().BeEquivalentTo(OffFileSingleChar);
     }
 }

@@ -1,12 +1,9 @@
-﻿using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using SilentHunter.FileFormats.Dat.Chunks;
 using SilentHunter.FileFormats.Fixtures;
 using SilentHunter.Testing.Extensions;
 using SilentHunter.Testing.FluentAssertions;
+using SilentHunter.Testing.IO;
 
 namespace SilentHunter.FileFormats.Dat;
 
@@ -38,7 +35,7 @@ public class DatFileIntegrationTests : IDisposable
         DatFile datFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
 
         // Act
-        await datFile.LoadAsync(_datFileStream);
+        await datFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
 
         // Assert
         datFile.Chunks
@@ -58,15 +55,15 @@ public class DatFileIntegrationTests : IDisposable
         DatFile sourceDatFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
         DatFile targetDatFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
 
-        await sourceDatFile.LoadAsync(_datFileStream);
+        await sourceDatFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
 
         using (var ms = new MemoryStream())
         {
-            await sourceDatFile.SaveAsync(ms);
+            await sourceDatFile.SaveAsync(ms, TestContext.Current.CancellationToken);
             ms.Position = 0;
 
             // Act
-            await targetDatFile.LoadAsync(ms);
+            await targetDatFile.LoadAsync(ms, TestContext.Current.CancellationToken);
         }
 
         // Assert
@@ -86,7 +83,7 @@ public class DatFileIntegrationTests : IDisposable
     {
         DatFile sourceDatFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
 
-        await sourceDatFile.LoadAsync(_datFileStream);
+        await sourceDatFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
 
         using var ms = new MemoryStream();
         // Act
@@ -95,7 +92,7 @@ public class DatFileIntegrationTests : IDisposable
             .OfType<AuthorInfoChunk>()
             .First()
             .Description += S3DSignature;
-        await sourceDatFile.SaveAsync(ms);
+        await sourceDatFile.SaveAsync(ms, TestContext.Current.CancellationToken);
 
         // Assert
         _datFileStream.Position = 0;
@@ -114,7 +111,7 @@ public class DatFileIntegrationTests : IDisposable
         sut.Chunks.Add(authorInfoChunk);
 
         // Act
-        await sut.LoadAsync(_datFileStream);
+        await sut.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
 
         // Assert
         AuthorInfoChunk actualAuthorInfoChunk = sut.Chunks.Should()
@@ -125,5 +122,33 @@ public class DatFileIntegrationTests : IDisposable
             .Which;
         actualAuthorInfoChunk.Should().NotBeSameAs(authorInfoChunk);
         actualAuthorInfoChunk.Author.Should().NotBe("test");
+    }
+
+    [Fact]
+    public async Task LoadAsync_should_cancel_during_async_read_without_wrapping_cancellation()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(_datFileStream.ToArray(), cancellationTokenSource);
+        DatFile sut = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+
+        // Act
+        Func<Task> action = () => sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task SaveAsync_should_cancel_during_async_write_without_wrapping_cancellation()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource);
+        DatFile sut = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+
+        // Act
+        Func<Task> action = () => sut.SaveAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
     }
 }

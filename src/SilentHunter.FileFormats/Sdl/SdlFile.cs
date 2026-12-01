@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Threading.Tasks;
+﻿using System.Collections.ObjectModel;
 using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Sdl;
@@ -34,9 +30,10 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
     /// Loads from specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream to load from.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="SdlFileException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
-    public async Task LoadAsync(Stream stream)
+    public async Task LoadAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         if (stream == null)
         {
@@ -48,6 +45,7 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
             throw new ArgumentException("The stream does not support reading.", nameof(stream));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         Clear();
 
         long itemStartPosition = 0;
@@ -55,9 +53,10 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
         {
             while (stream.Position < stream.Length)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 itemStartPosition = stream.Position;
                 var sndInfo = new SoundInfo();
-                await ((IRawSerializable)sndInfo).DeserializeAsync(stream).ConfigureAwait(false);
+                await ((IRawSerializable)sndInfo).DeserializeAsync(stream, cancellationToken).ConfigureAwait(false);
 
                 // S3D adds this, so ignore.
                 if (string.Compare(sndInfo.Name, S3DAssemblyPath, StringComparison.OrdinalIgnoreCase) == 0)
@@ -67,6 +66,10 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
 
                 Add(sndInfo);
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -78,9 +81,10 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
     /// Saves to specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream to write to.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="SdlFileException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
-    public async Task SaveAsync(Stream stream)
+    public async Task SaveAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         if (stream == null)
         {
@@ -92,16 +96,24 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
             throw new ArgumentException("The stream does not support writing.", nameof(stream));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         long itemStartPosition = 0;
         int itemIndex = -1;
         try
         {
-            foreach (IRawSerializable sndInfo in this)
+            foreach (SoundInfo sndInfo in this)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 itemStartPosition = stream.Position;
                 itemIndex++;
-                await sndInfo.SerializeAsync(stream).ConfigureAwait(false);
+                await ((IRawSerializable)sndInfo).SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
             }
+
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {

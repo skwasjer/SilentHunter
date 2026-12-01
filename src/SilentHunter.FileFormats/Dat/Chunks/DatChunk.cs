@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Runtime.InteropServices;
-using System.Threading.Tasks;
+﻿using System.Runtime.InteropServices;
 using SilentHunter.FileFormats.ChunkedFiles;
 using SilentHunter.FileFormats.IO;
 
@@ -106,15 +102,16 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     /// Deserializes the chunk. Note that the first 12 bytes (type, subtype and chunk size) are already read by the base class. Inheritors can override the default behavior, which is nothing more then reading all data, and caching it for later (ie. for serialization).
     /// </summary>
     /// <param name="stream">The stream to read from.</param>
-    protected override async Task DeserializeAsync(Stream stream)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         var regionStream = stream as RegionStream;
         long origin = regionStream?.BaseStream.Position ?? stream.Position;
         long relativeOrigin = stream.Position;
 
-        await base.DeserializeAsync(stream).ConfigureAwait(false);
+        await base.DeserializeAsync(stream, cancellationToken).ConfigureAwait(false);
 
-        if (Bytes != null && Bytes.Length > 0)
+        if (Bytes is { Length: > 0 })
         {
             UnknownData.Add(new UnknownChunkData(origin, relativeOrigin, Bytes, "Unknown"));
         }
@@ -125,9 +122,17 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     /// </summary>
     /// <param name="stream">The stream to read from.</param>
     /// <param name="includeHeader">True to include the 8 byte header (chunk sub type and chunk size).</param>
-    public Task DeserializeAsync(Stream stream, bool includeHeader)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    public async Task DeserializeAsync(Stream stream, bool includeHeader, CancellationToken cancellationToken = default)
     {
-        return includeHeader ? ((IRawSerializable)this).DeserializeAsync(stream) : DeserializeAsync(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (includeHeader)
+        {
+            await ((IRawSerializable)this).DeserializeAsync(stream, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await DeserializeAsync(stream, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -135,24 +140,32 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     /// </summary>
     /// <param name="stream">The stream to write to.</param>
     /// <param name="includeHeader">True to include the 8 byte header (chunk sub type and chunk size).</param>
-    public Task SerializeAsync(Stream stream, bool includeHeader)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    public async Task SerializeAsync(Stream stream, bool includeHeader, CancellationToken cancellationToken = default)
     {
-        return includeHeader ? ((IRawSerializable)this).SerializeAsync(stream) : SerializeAsync(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (includeHeader)
+        {
+            await ((IRawSerializable)this).SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// When implemented, deserializes the implemented class from specified <paramref name="stream" />.
-    /// </summary>
-    /// <param name="stream">The stream.</param>
-    async Task IRawSerializable.DeserializeAsync(Stream stream)
+    /// <inheritdoc />
+    async Task IRawSerializable.DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Deserialize the chunk header. The magic is already read for this chunk.
-        using var reader = new BinaryReader(stream, FileEncoding.Default, true);
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
         // Read the subtype.
-        SubType = reader.ReadInt32();
+        SubType = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
 
         // Read chunk size.
-        int chunkSize = reader.ReadInt32();
+        int chunkSize = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
         _size = chunkSize + ChunkHeaderSize;
         if (_size < 0)
         {
@@ -170,7 +183,7 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
         // Allow inheritors to deserialize the remainder of the chunk.
         using (var regionStream = new RegionStream(stream, chunkSize))
         {
-            await DeserializeAsync(regionStream).ConfigureAwait(false);
+            await DeserializeAsync(regionStream, cancellationToken).ConfigureAwait(false);
         }
 
         // Verify that the inheritor read the entire chunk. If not, the inheritor does not implement it correctly, so we have to halt.
@@ -182,31 +195,30 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
         if (stream.Position < startPos + chunkSize)
         {
             throw new SilentHunterParserException("Invalid deserialization of " + ToString() + ". More unparsed data in chunk.");
-
-            //				stream.Position = startPos + chunkSize;
         }
 
         throw new SilentHunterParserException("Invalid deserialization of " + ToString() + ". Too much data was read while deserializing. This may indicate an invalid size specifier somewhere.");
     }
 
-    /// <summary>
-    /// When implemented, serializes the implemented class to specified <paramref name="stream" />.
-    /// </summary>
-    /// <param name="stream">The stream.</param>
-    async Task IRawSerializable.SerializeAsync(Stream stream)
+    /// <inheritdoc />
+    async Task IRawSerializable.SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new BinaryWriter(stream, FileEncoding.Default, true);
-        writer.Write(SubType);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        await writer.WriteInt32Async(SubType, cancellationToken).ConfigureAwait(false);
 
         long origin = stream.Position;
-        writer.Write(0); // Empty placeholder for size.
+        await writer.WriteInt32Async(0, cancellationToken).ConfigureAwait(false); // Empty placeholder for size.
 
-        await SerializeAsync(stream).ConfigureAwait(false);
+        await SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
 
+        cancellationToken.ThrowIfCancellationRequested();
         long currentPos = stream.Position;
         stream.Seek(origin, SeekOrigin.Begin);
         _size = currentPos - origin - 4 + ChunkHeaderSize;
-        writer.Write((uint)(_size - ChunkHeaderSize));
+        await writer.WriteUInt32Async((uint)(_size - ChunkHeaderSize), cancellationToken).ConfigureAwait(false);
         stream.Seek(currentPos, SeekOrigin.Begin);
     }
 
@@ -222,14 +234,14 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
         using var ms = new MemoryStream();
         using (var writer = new ChunkWriter<DatFile.Magics, DatChunk>(ms, true))
         {
-            writer.WriteAsync(this).GetAwaiter().GetResult();
+            writer.WriteAsync(this, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         ms.Position = 0;
 
         using (ChunkReader<DatFile.Magics, DatChunk> reader = ((DatFile)ParentFile).CreateReader(ms))
         {
-            return reader.ReadAsync().GetAwaiter().GetResult();
+            return reader.ReadAsync(CancellationToken.None).GetAwaiter().GetResult();
         }
     }
 
@@ -240,15 +252,21 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     /// <param name="reader">The reader.</param>
     /// <param name="func">The func providing the data.</param>
     /// <param name="description">The description of it, if any</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Returns the value read using the <paramref name="func" />.</returns>
-    protected T ReadUnknownData<T>(BinaryReader reader, Func<BinaryReader, T> func, string description)
+    private protected async ValueTask<T> ReadUnknownDataAsync<T>
+    (
+        AsyncBinaryReader reader,
+        Func<AsyncBinaryReader, CancellationToken, ValueTask<T>> func,
+        string description,
+        CancellationToken cancellationToken)
         where T : struct
     {
         int structSize = Marshal.SizeOf<T>();
         long relativeOffset = reader.BaseStream.Position - structSize;
         var regionStream = reader.BaseStream as RegionStream;
         long absoluteOffset = regionStream?.BaseStream.Position - structSize ?? relativeOffset;
-        T value = func(reader);
+        T value = await func(reader, cancellationToken).ConfigureAwait(false);
         PushUnknownData(absoluteOffset, relativeOffset, value, description);
         return value;
     }

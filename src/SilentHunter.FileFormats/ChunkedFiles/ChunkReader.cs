@@ -1,8 +1,6 @@
-﻿using System;
-using System.IO;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.Text;
 using SilentHunter.FileFormats.Extensions;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
@@ -17,7 +15,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
 {
     private readonly IChunkActivator _chunkActivator;
     private readonly IChunkResolver _chunkResolver;
-    private BinaryReader _reader;
+    private AsyncBinaryReader _reader;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ChunkReader{TMagic,TChunk}" />.
@@ -33,7 +31,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
             throw new ArgumentNullException(nameof(stream));
         }
 
-        _reader = new BinaryReader(stream, Encoding.Default, leaveOpen);
+        _reader = new AsyncBinaryReader(stream, Encoding.Default, leaveOpen);
         _chunkResolver = chunkResolver ?? throw new ArgumentNullException(nameof(chunkResolver));
         _chunkActivator = chunkActivator ?? throw new ArgumentNullException(nameof(chunkActivator));
     }
@@ -88,29 +86,34 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
     public virtual Stream BaseStream { get => _reader.BaseStream; }
 
     /// <summary>
-    /// Reads the magic from the stream.
+    /// Reads the magic from the stream asynchronously.
     /// </summary>
-    /// <returns></returns>
-    public virtual TMagic ReadMagic()
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The magic value.</returns>
+    public virtual async Task<TMagic> ReadMagicAsync(CancellationToken cancellationToken = default)
     {
         if (IsDisposed)
         {
             throw new ObjectDisposedException(GetType().Name);
         }
 
-        return (TMagic)_reader.ReadStruct(typeof(TMagic));
+        cancellationToken.ThrowIfCancellationRequested();
+        return await _reader.ReadStructAsync<TMagic>(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Reads the next chunk from the stream or returns null if no more chunks are available.
     /// </summary>
-    /// <returns></returns>
-    public virtual async Task<TChunk> ReadAsync()
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The next chunk, or null when the stream is at its end.</returns>
+    public virtual async Task<TChunk> ReadAsync(CancellationToken cancellationToken = default)
     {
         if (IsDisposed)
         {
             throw new ObjectDisposedException(GetType().Name);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (BaseStream.Position >= BaseStream.Length)
         {
@@ -119,7 +122,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
 
         long offset = BaseStream.Position;
         // Read magic.
-        TMagic magic = ReadMagic();
+        TMagic magic = await ReadMagicAsync(cancellationToken).ConfigureAwait(false);
 
         Type chunkType = _chunkResolver.Resolve(magic) ?? typeof(TChunk);
 
@@ -128,7 +131,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
 
         newChunk.Magic = magic;
         newChunk.FileOffset = offset;
-        await ((IChunk<TMagic>)newChunk).DeserializeAsync(BaseStream).ConfigureAwait(false);
+        await newChunk.DeserializeAsync(BaseStream, cancellationToken).ConfigureAwait(false);
         return newChunk;
     }
 }

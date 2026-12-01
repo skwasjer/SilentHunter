@@ -1,9 +1,6 @@
-﻿using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -65,16 +62,21 @@ public sealed class IndexChunk : DatChunk
     }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+        using (var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true))
         {
             var entries = new List<Entry>();
 
             int indexItems = (int)(stream.Length - stream.Position) / Entry.Size;
             for (int i = 0; i < indexItems; i++)
             {
-                entries.Add(new Entry { Id = reader.ReadUInt64(), FileOffset = reader.ReadInt32() });
+                cancellationToken.ThrowIfCancellationRequested();
+                entries.Add(new Entry
+                {
+                    Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false),
+                    FileOffset = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false),
+                });
             }
 
             Entries = entries;
@@ -86,23 +88,21 @@ public sealed class IndexChunk : DatChunk
             stream.Position = stream.Length;
         }
 
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         Rebuild();
 
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
-        {
-            foreach (Entry entry in Entries)
-            {
-                writer.Write(entry.Id);
-                writer.Write(entry.FileOffset);
-            }
-        }
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        return Task.CompletedTask;
+        foreach (Entry entry in Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await writer.WriteUInt64Async(entry.Id, cancellationToken).ConfigureAwait(false);
+            await writer.WriteInt32Async(entry.FileOffset, cancellationToken).ConfigureAwait(false);
+        }
     }
 }

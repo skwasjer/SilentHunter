@@ -1,8 +1,4 @@
-﻿using System;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
+﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Dat.Controllers;
 using SilentHunter.FileFormats.IO;
 
@@ -47,14 +43,14 @@ public sealed class ControllerDataChunk : DatChunk
     {
         get
         {
-            if (_parsedController != null)
+            if (_parsedController is not null)
             {
                 return _parsedController;
             }
 
             lock (_lockObject)
             {
-                if (_parsedController == null && _unparsedControllerData != null)
+                if (_parsedController is null && _unparsedControllerData is not null)
                 {
                     string controllerName = GetControllerName();
 
@@ -89,8 +85,9 @@ public sealed class ControllerDataChunk : DatChunk
     }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         lock (_lockObject)
         {
             _parsedController = null;
@@ -99,47 +96,50 @@ public sealed class ControllerDataChunk : DatChunk
 
         var regionStream = stream as RegionStream;
 
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        // Read parent id.
+        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+
+        ulong alwaysZero = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        Debug.Assert(alwaysZero == 0, "Expected 0.");
+
+        // Cache position.
+        _relativePosition = stream.Position;
+        _absolutePosition = regionStream?.BaseStream.Position ?? _relativePosition;
+
+        // Read the raw unparsed controller data (we defer deserializing until property access).
+        long remaining = stream.Length - _relativePosition;
+        if (remaining > int.MaxValue)
         {
-            // Read parent id.
-            ParentId = reader.ReadUInt64();
-
-            ulong alwaysZero = reader.ReadUInt64();
-            Debug.Assert(alwaysZero == 0, "Expected 0.");
-
-            // Cache position.
-            _relativePosition = stream.Position;
-            _absolutePosition = regionStream?.BaseStream.Position ?? _relativePosition;
-
-            // Read the raw unparsed controller data (we defer deserializing until property access).
-            _unparsedControllerData = reader.ReadBytes((int)(stream.Length - _relativePosition));
+            throw new InvalidDataException("The controller payload is too large to cache in memory.");
         }
 
-        return Task.CompletedTask;
+        _unparsedControllerData = await reader.ReadBytesAsync((int)remaining, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
+        cancellationToken.ThrowIfCancellationRequested();
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+
+        // Always zero.
+        await writer.WriteUInt64Async(0, cancellationToken).ConfigureAwait(false);
+
+        // The controller has not been parsed yet, so we can simply write the unparsed data.
+        if (_unparsedControllerData is not null && _parsedController is null)
         {
-            writer.Write(ParentId);
-
-            // Always zero.
-            writer.Write((ulong)0);
-
-            // The controller has not been parsed yet, so we can simply write the unparsed data.
-            if (_unparsedControllerData != null && _parsedController == null)
-            {
-                writer.Write(_unparsedControllerData, 0, _unparsedControllerData.Length);
-            }
-            else if (_parsedController != null)
-            {
-                _controllerWriter.Write(stream, _parsedController);
-            }
+            await writer.WriteBytesAsync(_unparsedControllerData, cancellationToken).ConfigureAwait(false);
         }
-
-        return Task.CompletedTask;
+        else if (_parsedController is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _controllerWriter.Write(stream, _parsedController);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
     }
 
     /// <summary>

@@ -103,12 +103,12 @@ public sealed class FileFactoryTests
     [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global")]
     internal class TestFile : ISilentHunterFile<TestItem>
     {
-        public Task LoadAsync(Stream stream)
+        public Task LoadAsync(Stream stream, CancellationToken cancellationToken)
         {
             throw new NotImplementedException();
         }
 
-        public Task SaveAsync(Stream stream)
+        public Task SaveAsync(Stream stream, CancellationToken cancellationToken)
         {
             throw new NotImplementedException();
         }

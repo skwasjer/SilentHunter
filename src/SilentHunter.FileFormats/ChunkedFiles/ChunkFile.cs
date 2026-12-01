@@ -1,9 +1,6 @@
-﻿using System;
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.IO;
-using System.Threading.Tasks;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
@@ -74,6 +71,7 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
         private set;
     }
 
+    /// <inheritdoc />
     IList IChunkFile.Chunks { get => Chunks; }
 
     /// <summary>
@@ -125,45 +123,51 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// Loads chunks from specified <paramref name="filename" />.
     /// </summary>
     /// <param name="filename">The filename to load chunks from.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ObjectDisposedException">Thrown when this object is disposed.</exception>
-    public virtual async Task LoadAsync(string filename)
+    public virtual async Task LoadAsync(string filename, CancellationToken cancellationToken = default)
     {
         if (IsDisposed)
         {
             throw new ObjectDisposedException(GetType().Name);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         using var fs = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, true);
-        await LoadAsync(fs).ConfigureAwait(false);
+        await LoadAsync(fs, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Loads chunks from specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream to load chunks from.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ObjectDisposedException">Thrown when this object is disposed.</exception>
-    public abstract Task LoadAsync(Stream stream);
+    public abstract Task LoadAsync(Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Saves chunks to specified <paramref name="filename" />.
     /// </summary>
     /// <param name="filename">The filename to save chunks to.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ObjectDisposedException">Thrown when this object is disposed.</exception>
-    public virtual async Task SaveAsync(string filename)
+    public virtual async Task SaveAsync(string filename, CancellationToken cancellationToken = default)
     {
         if (IsDisposed)
         {
             throw new ObjectDisposedException(GetType().Name);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         using var fs = new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None, 4096, true);
-        await SaveAsync(fs).ConfigureAwait(false);
+        await SaveAsync(fs, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Saves chunks to specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream to save chunks to.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ObjectDisposedException">Thrown when this object is disposed.</exception>
-    public abstract Task SaveAsync(Stream stream);
+    public abstract Task SaveAsync(Stream stream, CancellationToken cancellationToken = default);
 }

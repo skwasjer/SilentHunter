@@ -1,10 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Drawing;
-using System.IO;
-using System.Threading.Tasks;
 using SilentHunter.FileFormats.Extensions;
 using SilentHunter.FileFormats.IO;
 
@@ -41,28 +37,33 @@ public sealed class OffFile : KeyedCollection<char, OffCharacter>, ISilentHunter
     /// Loads from specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream to load from.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="OffFileException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
-    public async Task LoadAsync(Stream stream)
+    public async Task LoadAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         if (stream == null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
 
-        using var reader = new BinaryReader(stream, FileEncoding.Default, true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
         long itemStartPosition = 0;
         try
         {
-            int characterCount = reader.ReadInt32();
-            CharacterSpacing = reader.ReadStruct<Point>();
+            int characterCount = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+            CharacterSpacing = await reader.ReadStructAsync<Point>(cancellationToken).ConfigureAwait(false);
 
             Clear();
             for (int i = 0; i < characterCount; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 itemStartPosition = stream.Position;
                 var character = new OffCharacter();
-                await ((IRawSerializable)character).DeserializeAsync(stream).ConfigureAwait(false);
+                await ((IRawSerializable)character).DeserializeAsync(stream, cancellationToken).ConfigureAwait(false);
 
                 Add(character);
             }
@@ -71,6 +72,10 @@ public sealed class OffFile : KeyedCollection<char, OffCharacter>, ISilentHunter
             {
                 throw new SilentHunterParserException($"The stream contains unexpected data at 0x{reader.BaseStream.Position:x8}");
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -82,31 +87,40 @@ public sealed class OffFile : KeyedCollection<char, OffCharacter>, ISilentHunter
     /// Saves to specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream to write to.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="OffFileException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
-    public async Task SaveAsync(Stream stream)
+    public async Task SaveAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         if (stream == null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
 
-        using var writer = new BinaryWriter(stream, FileEncoding.Default, true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
         long itemStartPosition = 0;
         int itemIndex = -1;
         try
         {
-            writer.Write(Count);
-            writer.WriteStruct(CharacterSpacing);
+            await writer.WriteInt32Async(Count, cancellationToken).ConfigureAwait(false);
+            await writer.WriteStructAsync(CharacterSpacing, cancellationToken).ConfigureAwait(false);
 
             foreach (OffCharacter character in this)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 itemStartPosition = stream.Position;
                 itemIndex++;
-                await ((IRawSerializable)character).SerializeAsync(stream).ConfigureAwait(false);
+                await ((IRawSerializable)character).SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
             }
 
-            writer.Flush();
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {

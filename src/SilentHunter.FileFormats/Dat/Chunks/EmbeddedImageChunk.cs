@@ -1,9 +1,6 @@
-﻿using System;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
+﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Graphics;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -61,9 +58,10 @@ public sealed class EmbeddedImageChunk : DatChunk
     /// Writes new image data to the embedded image.
     /// </summary>
     /// <param name="imageData">The image data.</param>
-    public async Task WriteAsync(Stream imageData)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    public async Task WriteAsync(Stream imageData, CancellationToken cancellationToken = default)
     {
-        if (imageData == null)
+        if (imageData is null)
         {
             throw new ArgumentNullException(nameof(imageData));
         }
@@ -73,23 +71,30 @@ public sealed class EmbeddedImageChunk : DatChunk
             throw new ArgumentException("The stream does not support reading.", nameof(imageData));
         }
 
-        long currentPos = imageData.Position;
-        int bytesToRead = unchecked((int)(imageData.Length - currentPos));
-        if (bytesToRead <= 0)
-        {
-            throw new ArgumentException("No data to read from stream.", nameof(imageData));
-        }
-
+        cancellationToken.ThrowIfCancellationRequested();
         Stream localStream = imageData;
         try
         {
             if (!imageData.CanSeek)
             {
                 localStream = new MemoryStream();
-                await imageData.CopyToAsync(localStream).ConfigureAwait(false);
+                await imageData.CopyToAsync(localStream, 81920, cancellationToken).ConfigureAwait(false);
                 localStream.Position = 0;
             }
 
+            long currentPos = localStream.Position;
+            long remaining = localStream.Length - currentPos;
+            if (remaining <= 0)
+            {
+                throw new ArgumentException("No data to read from stream.", nameof(imageData));
+            }
+
+            if (remaining > int.MaxValue)
+            {
+                throw new InvalidDataException("The image data is too large to cache in memory.");
+            }
+
+            int bytesToRead = (int)remaining;
             ImageFormat = _imageFormatDetection.GetFormat(localStream);
             if (ImageFormat == ImageFormat.Unknown)
             {
@@ -98,7 +103,7 @@ public sealed class EmbeddedImageChunk : DatChunk
                 if (tgaDetector != null)
                 {
                     using var ms = new MemoryStream();
-                    await localStream.CopyToAsync(ms).ConfigureAwait(false);
+                    await localStream.CopyToAsync(ms, 81920, cancellationToken).ConfigureAwait(false);
 
                     ms.Position = 0;
                     if (tgaDetector.TryApplyFixes(ms))
@@ -113,7 +118,7 @@ public sealed class EmbeddedImageChunk : DatChunk
 
             // Using indirection because we can't write directly to field, so we just use the same ref to the local var.
             byte[] buffer = _buffer = new byte[bytesToRead];
-            await localStream.ReadAsync(buffer, 0, bytesToRead).ConfigureAwait(false);
+            await localStream.ReadExactlyAsync(buffer, bytesToRead, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -128,28 +133,29 @@ public sealed class EmbeddedImageChunk : DatChunk
     /// Writes new image data to the embedded image.
     /// </summary>
     /// <param name="imageData">The image data.</param>
-    public async Task WriteAsync(byte[] imageData)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    public async Task WriteAsync(byte[] imageData, CancellationToken cancellationToken = default)
     {
-        if (imageData == null)
+        if (imageData is null)
         {
             throw new ArgumentNullException(nameof(imageData));
         }
 
         using var ms = new MemoryStream(imageData);
-        await WriteAsync(ms).ConfigureAwait(false);
+        await WriteAsync(ms, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        return WriteAsync(stream);
+        return WriteAsync(stream, cancellationToken);
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         using Stream imageData = await ReadAsStreamAsync().ConfigureAwait(false);
-        await imageData.CopyToAsync(stream).ConfigureAwait(false);
+        await imageData.CopyToAsync(stream, 81920, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

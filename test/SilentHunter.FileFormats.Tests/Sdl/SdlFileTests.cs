@@ -1,12 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text;
-using System.Threading.Tasks;
 using FluentAssertions.Specialized;
 using SilentHunter.Testing.Extensions;
+using SilentHunter.Testing.IO;
 
 namespace SilentHunter.FileFormats.Sdl;
 
@@ -26,7 +22,7 @@ public class SdlFileTests
         // Act
         using (stream)
         {
-            await _sut.LoadAsync(stream);
+            await _sut.LoadAsync(stream, TestContext.Current.CancellationToken);
         }
 
         // Assert
@@ -42,12 +38,12 @@ public class SdlFileTests
 
         using (var ms = new MemoryStream())
         {
-            await _sut.SaveAsync(ms);
+            await _sut.SaveAsync(ms, TestContext.Current.CancellationToken);
             _sut.Clear();
             ms.Position = 0;
 
             // Act
-            await _sut.LoadAsync(ms);
+            await _sut.LoadAsync(ms, TestContext.Current.CancellationToken);
         }
 
         // Assert
@@ -63,7 +59,7 @@ public class SdlFileTests
         // Act
         using (var ms = new MemoryStream())
         {
-            await _sut.LoadAsync(ms);
+            await _sut.LoadAsync(ms, TestContext.Current.CancellationToken);
         }
 
         // Assert
@@ -143,6 +139,84 @@ public class SdlFileTests
             .WithMessage(testCase.ExpectedError);
         ex.Which.ItemIndex.Should().Be(testCase.ExpectedIndex);
         ex.Which.FileOffset.Should().Be(testCase.ExpectedOffset);
+    }
+
+    [Fact]
+    public async Task LoadAsync_should_cancel_during_async_read_without_wrapping_cancellation()
+    {
+        using var fixture = typeof(SdlFileTests).Assembly.GetManifestResourceStream(typeof(SdlFileTests), "SdlWithOneItem.sdl");
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(fixture.ToArray(), cancellationTokenSource);
+
+        // Act
+        Func<Task> action = () => _sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task LoadAsync_should_honor_pre_cancelled_token_without_clearing_items()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+        var existingSoundInfo = new SoundInfo { Name = "Existing" };
+        _sut.Add(existingSoundInfo);
+        using var stream = new MemoryStream();
+
+        // Act
+        Func<Task> action = () => _sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        _sut.Should().ContainSingle().Which.Should().BeSameAs(existingSoundInfo);
+        stream.Position.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SaveAsync_should_cancel_during_async_write_without_wrapping_cancellation()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource);
+        _sut.Add(new SoundInfo { Name = "Ship.Cargo", WaveName = "sample.wav" });
+
+        // Act
+        Func<Task> action = () => _sut.SaveAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task SaveAsync_should_honor_pre_cancelled_token_without_writing()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+        using var stream = new MemoryStream();
+        _sut.Add(new SoundInfo { Name = "Ship.Cargo", WaveName = "sample.wav" });
+
+        // Act
+        Func<Task> action = () => _sut.SaveAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        stream.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SaveAsync_should_preserve_fixture_bytes_after_cancellable_round_trip()
+    {
+        using var fixture = typeof(SdlFileTests).Assembly.GetManifestResourceStream(typeof(SdlFileTests), "SdlWithOneItem.sdl");
+        byte[] expectedBytes = fixture.ToArray();
+        fixture.Position = 0;
+        await _sut.LoadAsync(fixture, TestContext.Current.CancellationToken);
+        using var output = new MemoryStream();
+
+        // Act
+        await _sut.SaveAsync(output, TestContext.Current.CancellationToken);
+
+        // Assert
+        output.ToArray().Should().Equal(expectedBytes);
     }
 
     [Fact]

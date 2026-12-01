@@ -34,7 +34,7 @@ public class FixEmbeddedImageTests : IDisposable
         DatFile datFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
 
         // Act
-        await datFile.LoadAsync(_datFileStream);
+        await datFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
 
         // Assert
         EmbeddedImageChunk embeddedImageChunk = datFile.Chunks[chunkIndexThatIsFaulty].Should().BeOfType<EmbeddedImageChunk>().Which;

@@ -1,7 +1,6 @@
-﻿using System.IO;
-using System.Numerics;
-using System.Threading.Tasks;
+﻿using System.Numerics;
 using SilentHunter.FileFormats.Extensions;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
 #if DEBUG
@@ -64,28 +63,22 @@ public sealed class WorldTransformChunk : DatChunk
     }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
-        {
-            _worldTranslation = reader.ReadStruct<Vector3>();
-            _worldRotation = reader.ReadStruct<Vector3>();
-            UpdateMatrix();
-        }
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
-        return Task.CompletedTask;
+        _worldTranslation = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
+        _worldRotation = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
+        UpdateMatrix();
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
-        {
-            writer.WriteStruct(_worldTranslation);
-            writer.WriteStruct(_worldRotation);
-        }
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        return Task.CompletedTask;
+        await writer.WriteStructAsync(_worldTranslation, cancellationToken).ConfigureAwait(false);
+        await writer.WriteStructAsync(_worldRotation, cancellationToken).ConfigureAwait(false);
     }
 }
 #endif

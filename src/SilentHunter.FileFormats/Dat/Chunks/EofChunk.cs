@@ -1,6 +1,4 @@
 ﻿using System.Diagnostics;
-using System.IO;
-using System.Threading.Tasks;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -18,16 +16,18 @@ public sealed class EofChunk : DatChunk
     }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // Verify that there are no bytes in this chunk.
         Debug.Assert(stream.Length == 0, "Eof: Expected an empty stream.");
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // Override and ignore base implementation. This is on purpose!
         return Task.CompletedTask;
     }

@@ -1,7 +1,4 @@
-﻿using System;
-using System.IO;
-using System.Threading.Tasks;
-using SilentHunter.FileFormats.Graphics;
+﻿using SilentHunter.FileFormats.Graphics;
 using SilentHunter.Testing.FluentAssertions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -46,7 +43,7 @@ public class EmbeddedImageChunkTests
         var chunk = new EmbeddedImageChunk(new ImageFormatDetection([imageFormatDetectorMock]));
 
         // Act
-        await chunk.WriteAsync(fakeImageData);
+        await chunk.WriteAsync(fakeImageData, TestContext.Current.CancellationToken);
 
         // Assert
         imageFormatDetectorMock.Received(1).GetImageFormat(Arg.Any<Stream>());
@@ -61,8 +58,8 @@ public class EmbeddedImageChunkTests
 
         using var ms = new MemoryStream();
         // Act
-        await chunk.WriteAsync(fakeImageData);
-        await chunk.SerializeAsync(ms, false);
+        await chunk.WriteAsync(fakeImageData, TestContext.Current.CancellationToken);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         ms.ToArray().Should().BeEquivalentTo(fakeImageData);
@@ -82,13 +79,13 @@ public class EmbeddedImageChunkTests
         var chunk = new EmbeddedImageChunk();
 
         using var ms = new MemoryStream();
-        await chunk.WriteAsync(fakeImageData);
-        await chunk.SerializeAsync(ms, false);
+        await chunk.WriteAsync(fakeImageData, TestContext.Current.CancellationToken);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
         ms.Position = 0;
 
         // Act
         var deserializedChunk = new EmbeddedImageChunk(new ImageFormatDetection([imageFormatDetectorMock]));
-        await deserializedChunk.DeserializeAsync(ms, false);
+        await deserializedChunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         (await deserializedChunk.ReadAsByteArrayAsync()).Should().BeEquivalentTo(fakeImageData);
@@ -103,7 +100,7 @@ public class EmbeddedImageChunkTests
         var chunk = new EmbeddedImageChunk();
 
         // Act
-        await chunk.WriteAsync(fakeImageData);
+        await chunk.WriteAsync(fakeImageData, TestContext.Current.CancellationToken);
 
         // Assert
         chunk.Length.Should().Be(fakeImageData.Length);
@@ -201,5 +198,20 @@ public class EmbeddedImageChunkTests
         (await chunk.ReadAsByteArrayAsync()).Should().BeEquivalentTo(fakeImageData);
         imageFormatDetectorMock.DidNotReceive().GetImageFormat(imageDataMock);
         imageFormatDetectorMock.Received().GetImageFormat(Arg.Any<Stream>());
+    }
+
+    [Fact]
+    public async Task WriteAsync_should_honor_pre_cancelled_token_without_updating_image_data()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+        var chunk = new EmbeddedImageChunk();
+
+        // Act
+        Func<Task> action = () => chunk.WriteAsync([1, 2, 3], cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        chunk.Length.Should().Be(0);
     }
 }

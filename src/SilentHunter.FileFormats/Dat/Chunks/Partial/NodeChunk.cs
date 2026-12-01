@@ -1,9 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
+﻿using System.Diagnostics;
 using System.Numerics;
-using System.Threading.Tasks;
 using SilentHunter.FileFormats.Extensions;
 using SilentHunter.FileFormats.IO;
 
@@ -160,205 +156,203 @@ public sealed class NodeChunk : DatChunk
     public override bool SupportsParentId { get => true; }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         var regionStream = stream as RegionStream;
 
         UnknownData.Clear();
 
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
-        {
-            Id = reader.ReadUInt64();
-            ParentId = reader.ReadUInt64();
-            ModelId = reader.ReadUInt64();
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
-            ReadUnknownData(reader, r => r.ReadByte(), "The byte just before the 'Visibility' byte. No idea what it means. Values found: 1, 2, 128, 64, possibly others.");
+        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        ModelId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+
+        await ReadUnknownDataAsync(reader, (r, ct) => r.ReadByteAsync(ct), "The byte just before the 'Visibility' byte. No idea what it means. Values found: 1, 2, 128, 64, possibly others.", cancellationToken).ConfigureAwait(false);
 
 #if DEBUG
-            // Data\Library\Characters\SECONDARY.dat
-            // 	Unknown1: 1
-            // Data\Library\AntiSubNet.dat
-            // 	Unknown1: 2
-            // Data\Library\NavalMine.dat
-            // 	Unknown1: 2
-            // Data\Library\EventCamera.dat
-            // 	Unknown1: 128
-            // 	Unknown1: 128
-            // 	Unknown1: 128
-            // 	Unknown1: 128
-            // Data\scene.dat
-            // 	Unknown1: 64
-            // 	Unknown1: 64
+        // Data\Library\Characters\SECONDARY.dat
+        // 	Unknown1: 1
+        // Data\Library\AntiSubNet.dat
+        // 	Unknown1: 2
+        // Data\Library\NavalMine.dat
+        // 	Unknown1: 2
+        // Data\Library\EventCamera.dat
+        // 	Unknown1: 128
+        // 	Unknown1: 128
+        // 	Unknown1: 128
+        // 	Unknown1: 128
+        // Data\scene.dat
+        // 	Unknown1: 64
+        // 	Unknown1: 64
 #endif
 
-            Visible = reader.ReadByte() > 0;
-            Translation = reader.ReadStruct<Vector3>();
-            Rotation = reader.ReadStruct<Vector3>();
+        Visible = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false) > 0;
+        Translation = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
+        Rotation = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
 
-            Materials.Clear();
+        Materials.Clear();
 
-            // Read material id's that apply to this node.
-            int count = reader.ReadInt32();
-            if (count > 0) // If 0, then we are at end of chunk...
+        // Read material id's that apply to this node.
+        int count = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        if (count > 0) // If 0, then we are at end of chunk...
+        {
+            for (int i = 0; i < count; i++)
             {
-                for (int i = 0; i < count; i++)
-                {
-                    // Read material id...
-                    Materials.Add(reader.ReadUInt64());
-                }
+                cancellationToken.ThrowIfCancellationRequested();
+                // Read material id...
+                Materials.Add(await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false));
             }
-            else
+        }
+        else
+        {
+            // No materials linked. We should now have a uint64 of 0.
+            ulong expectZero = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+            // However, some mods are broken in that they do list a material id here (even though count was 0).
+            // To fix this problem we simply store the material, upon next save it will be serialized correctly.
+            if (expectZero != 0)
             {
-                // No materials linked. We should now have a uint64 of 0.
-                ulong expectZero = reader.ReadUInt64();
-                // However, some mods are broken in that they do list a material id here (even though count was 0).
-                // To fix this problem we simply store the material, upon next save it will be serialized correctly.
-                if (expectZero != 0)
-                {
-                    Materials.Add(expectZero);
-                }
-            }
-
-            long basePos = regionStream?.BaseStream.Position ?? stream.Position;
-            long curPos = stream.Position;
-
-            switch (SubType)
-            {
-                // Interiors. Light...
-                case 2:
-                    // 20 bytes, or 16 bytes depending on light type.
-
-                    var light = new Light
-                    {
-                        Reserved0 = reader.ReadUInt32(),
-                        Type = reader.ReadStruct<LightType>(),
-
-                        // Ignore alpha component.
-                        Color = Color.FromArgb(byte.MaxValue, reader.ReadStruct<Color>()),
-                        Attenuation = reader.ReadSingle()
-                    };
-
-                    // Omni lights have an additional float value.
-                    light.Radius = light.Type == LightType.Omni ? reader.ReadSingle() : 0;
-
-                    Light = light;
-
-                    break;
-
-                case 3:
-                    // Interior node.
-                    Interior = reader.ReadStruct<Interior>();
-
-                    Debug.Assert(_interior.Reserved0 == 0, "Expected 0.");
-                    Debug.Assert(_interior.Reserved1 == byte.MinValue, "Expected 0.");
-                    Debug.Assert(_interior.Reserved2 == 0, "Expected 0.");
-
-                    break;
-
-                case 100:
-                    // Some chunks with this sub type seem to have a size specifier, followed by an int-array of data. The 'size' seems to match the number of vertices of a linked model, and is related to animation.
-                    int size = reader.ReadInt32();
-                    if (size > 0)
-                    {
-                        PushUnknownData(basePos,
-                            curPos,
-                            size,
-                            "Array size specifier. Some chunks with subtype 100 seem to have this size specifier, followed by an int-array of data. The 'size' seems to match the number of vertices of a linked model, and looks to be related to animation. In most cases though, this specifier is just 0 and the final data of the chunk.");
-
-                        int[] remainingIntData = new int[size];
-                        for (int i = 0; i < size; i++)
-                        {
-                            remainingIntData[i] = reader.ReadInt32();
-                        }
-
-                        PushUnknownData(basePos + 4,
-                            curPos + 4,
-                            remainingIntData,
-                            "Array. Some chunks with subtype 100 seem to have this array of ints.  The number of items seems to match the number of vertices of a linked model, and looks to be related to animation.");
-                    }
-
-                    if (stream.Length > stream.Position)
-                        // GWX error? Still data remaining in some files. As far as I know, this is not allowed/used by the game. Ignore the data.
-                    {
-                        stream.Position = stream.Length;
-                    }
-
-                    break;
+                Materials.Add(expectZero);
             }
         }
 
-        return Task.CompletedTask;
+        long basePos = regionStream?.BaseStream.Position ?? stream.Position;
+        long curPos = stream.Position;
+
+        switch (SubType)
+        {
+            // Interiors. Light...
+            case 2:
+                // 20 bytes, or 16 bytes depending on light type.
+
+                var light = new Light
+                {
+                    Reserved0 = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false),
+                    Type = await reader.ReadStructAsync<LightType>(cancellationToken).ConfigureAwait(false),
+
+                    // Ignore alpha component.
+                    Color = Color.FromArgb(byte.MaxValue, await reader.ReadStructAsync<Color>(cancellationToken).ConfigureAwait(false)),
+                    Attenuation = await reader.ReadSingleAsync(cancellationToken).ConfigureAwait(false)
+                };
+
+                // Omni lights have an additional float value.
+                light.Radius = light.Type == LightType.Omni ? await reader.ReadSingleAsync(cancellationToken).ConfigureAwait(false) : 0;
+
+                Light = light;
+
+                break;
+
+            case 3:
+                // Interior node.
+                Interior = await reader.ReadStructAsync<Interior>(cancellationToken).ConfigureAwait(false);
+
+                Debug.Assert(_interior.Reserved0 == 0, "Expected 0.");
+                Debug.Assert(_interior.Reserved1 == byte.MinValue, "Expected 0.");
+                Debug.Assert(_interior.Reserved2 == 0, "Expected 0.");
+
+                break;
+
+            case 100:
+                // Some chunks with this sub type seem to have a size specifier, followed by an int-array of data. The 'size' seems to match the number of vertices of a linked model, and is related to animation.
+                int size = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+                if (size > 0)
+                {
+                    PushUnknownData(basePos,
+                        curPos,
+                        size,
+                        "Array size specifier. Some chunks with subtype 100 seem to have this size specifier, followed by an int-array of data. The 'size' seems to match the number of vertices of a linked model, and looks to be related to animation. In most cases though, this specifier is just 0 and the final data of the chunk.");
+
+                    int[] remainingIntData = new int[size];
+                    for (int i = 0; i < size; i++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        remainingIntData[i] = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+                    }
+
+                    PushUnknownData(basePos + 4,
+                        curPos + 4,
+                        remainingIntData,
+                        "Array. Some chunks with subtype 100 seem to have this array of ints.  The number of items seems to match the number of vertices of a linked model, and looks to be related to animation.");
+                }
+
+                if (stream.Length > stream.Position)
+                    // GWX error? Still data remaining in some files. As far as I know, this is not allowed/used by the game. Ignore the data.
+                {
+                    stream.Position = stream.Length;
+                }
+
+                break;
+        }
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
+        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+        await writer.WriteUInt64Async(ModelId, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteStructAsync(UnknownData[0].Data, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Visible ? (byte)1 : byte.MinValue, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteStructAsync(_translation, cancellationToken).ConfigureAwait(false);
+        await writer.WriteStructAsync(_rotation, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteInt32Async(Materials.Count, cancellationToken).ConfigureAwait(false);
+        if (Materials.Count > 0)
         {
-            writer.Write(Id);
-            writer.Write(ParentId);
-            writer.Write(ModelId);
-
-            writer.WriteStruct(UnknownData[0].Data);
-            writer.Write(Visible ? (byte)1 : byte.MinValue);
-
-            writer.WriteStruct(_translation);
-            writer.WriteStruct(_rotation);
-
-            writer.Write(Materials.Count);
-            if (Materials.Count > 0)
+            foreach (ulong matId in Materials)
             {
-                foreach (ulong matId in Materials)
-                {
-                    writer.Write(matId);
-                }
-            }
-            else
-            {
-                writer.Write(ulong.MinValue);
-            }
-
-            switch (SubType)
-            {
-                // Interiors. Light...
-                case 2:
-                    writer.Write(Light.Reserved0);
-
-                    writer.WriteStruct(Light.Type);
-                    // Ignore alpha component.
-                    writer.WriteStruct(Color.FromArgb(byte.MinValue, Light.Color));
-                    writer.Write(Light.Attenuation);
-                    if (Light.Type == LightType.Omni)
-                    {
-                        writer.Write(Light.Radius);
-                    }
-
-                    break;
-
-                // Interior first node... ?
-                case 3:
-                    writer.WriteStruct(Interior);
-                    break;
-
-                case 100:
-                    if (UnknownData.Count > 1)
-                    {
-                        int[] remainingIntData = (int[])UnknownData[2].Data;
-                        writer.Write(remainingIntData.Length);
-                        foreach (int t in remainingIntData)
-                        {
-                            writer.Write(t);
-                        }
-                    }
-                    else
-                    {
-                        writer.Write(0);
-                    }
-
-                    break;
+                cancellationToken.ThrowIfCancellationRequested();
+                await writer.WriteUInt64Async(matId, cancellationToken).ConfigureAwait(false);
             }
         }
+        else
+        {
+            await writer.WriteUInt64Async(ulong.MinValue, cancellationToken).ConfigureAwait(false);
+        }
 
-        return Task.CompletedTask;
+        switch (SubType)
+        {
+            // Interiors. Light...
+            case 2:
+                await writer.WriteUInt32Async(Light.Reserved0, cancellationToken).ConfigureAwait(false);
+
+                await writer.WriteStructAsync(Light.Type, cancellationToken).ConfigureAwait(false);
+                // Ignore alpha component.
+                await writer.WriteStructAsync(Color.FromArgb(byte.MinValue, Light.Color), cancellationToken).ConfigureAwait(false);
+                await writer.WriteSingleAsync(Light.Attenuation, cancellationToken).ConfigureAwait(false);
+                if (Light.Type == LightType.Omni)
+                {
+                    await writer.WriteSingleAsync(Light.Radius, cancellationToken).ConfigureAwait(false);
+                }
+
+                break;
+
+            // Interior first node... ?
+            case 3:
+                await writer.WriteStructAsync(Interior, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case 100:
+                if (UnknownData.Count > 1)
+                {
+                    int[] remainingIntData = (int[])UnknownData[2].Data;
+                    await writer.WriteInt32Async(remainingIntData.Length, cancellationToken).ConfigureAwait(false);
+                    foreach (int t in remainingIntData)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        await writer.WriteInt32Async(t, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    await writer.WriteInt32Async(0, cancellationToken).ConfigureAwait(false);
+                }
+
+                break;
+        }
     }
 }

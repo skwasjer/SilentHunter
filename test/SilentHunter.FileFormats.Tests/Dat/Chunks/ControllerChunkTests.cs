@@ -70,7 +70,7 @@ public class ControllerChunkTests
 
         using var ms = new MemoryStream();
         // Act
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         ms.ToArray().Should().BeEquivalentTo(expectedRawData);
@@ -90,7 +90,7 @@ public class ControllerChunkTests
 
         using var ms = new MemoryStream(rawData);
         // Act
-        await chunk.DeserializeAsync(ms, false);
+        await chunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         chunk.Id.Should().Be(456);
@@ -112,12 +112,12 @@ public class ControllerChunkTests
         };
 
         using var ms = new MemoryStream();
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
         ms.Position = 0;
 
         // Act
         var deserializedChunk = new ControllerChunk();
-        await deserializedChunk.DeserializeAsync(ms, false);
+        await deserializedChunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         deserializedChunk.Should().BeEquivalentTo(chunk);
@@ -129,13 +129,13 @@ public class ControllerChunkTests
     {
         var chunk = new ControllerChunk { Name = "ControllerName" };
         using var ms = new MemoryStream();
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
         // Add garbage to end.
         ms.Write([0x1, 0x2], 0, 2);
         ms.Position = 0;
 
         // Act
-        await chunk.DeserializeAsync(ms, false);
+        await chunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         ms.Should().BeEof();

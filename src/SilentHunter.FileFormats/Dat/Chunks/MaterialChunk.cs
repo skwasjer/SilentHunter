@@ -1,8 +1,6 @@
-﻿using System;
-using System.Diagnostics;
-using System.IO;
-using System.Threading.Tasks;
+﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -154,107 +152,104 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
     }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         // Base material is 36 bytes.
         bool isExtendedMaterial = stream.Length >= 36;
 
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        // Read the id.
+        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+
+        // ReSharper disable once JoinDeclarationAndInitializer
+        Color clr;
+
+        // Diffuse color and opacity.
+        clr = await reader.ReadStructAsync<Color>(cancellationToken).ConfigureAwait(false);
+        Diffuse = Color.FromArgb(byte.MaxValue, clr);
+        Opacity = Diffuse.A; // Opacity is in alpha component
+
+        // Specular color and mode.
+        clr = await reader.ReadStructAsync<Color>(cancellationToken).ConfigureAwait(false);
+        Specular = Color.FromArgb(byte.MaxValue, clr);
+        SpecularMode = (SpecularMode)clr.A; // Mode is in alpha component.
+
+        // Other material properties.
+        SpecularStrength = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+        Glossiness = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+        Emission = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+
+        byte always0 = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+        Debug.Assert(always0 == byte.MinValue, "Material always0, excepted 0.");
+
+        // External texture resource.
+        Attributes = (MaterialAttributes)await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+
+        // A texture size indicates if the referenced texture is internal. If 0, then it's an external texture.
+        TgaTextureSize = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+
+        // When reading, assume no date.
+        _creationTimeSinceEpoch = 0;
+
+        // For support of incorrect files, we still look for more bytes, even if the resource is external.
+        if (HasTextureReference || isExtendedMaterial)
         {
-            // Read the id.
-            Id = reader.ReadUInt64();
-
-            // ReSharper disable once JoinDeclarationAndInitializer
-            Color clr;
-
-            // Diffuse color and opacity.
-            clr = reader.ReadStruct<Color>();
-            Diffuse = Color.FromArgb(byte.MaxValue, clr);
-            Opacity = Diffuse.A; // Opacity is in alpha component
-
-            // Specular color and mode.
-            clr = reader.ReadStruct<Color>();
-            Specular = Color.FromArgb(byte.MaxValue, clr);
-            SpecularMode = (SpecularMode)clr.A; // Mode is in alpha component.
-
-            // Other material properties.
-            SpecularStrength = reader.ReadByte();
-            Glossiness = reader.ReadByte();
-            Emission = reader.ReadByte();
-
-            byte always0 = reader.ReadByte();
-            Debug.Assert(always0 == byte.MinValue, "Material always0, excepted 0.");
-
-            // External texture resource.
-            Attributes = (MaterialAttributes)reader.ReadInt32();
-
-            // A texture size indicates if the referenced texture is internal. If 0, then it's an external texture.
-            TgaTextureSize = reader.ReadInt32();
-
-            // When reading, assume no date.
-            _creationTimeSinceEpoch = 0;
-
-            // For support of incorrect files, we still look for more bytes, even if the resource is external.
-            if (HasTextureReference || isExtendedMaterial)
+            if (!HasTextureReference)
             {
-                if (!HasTextureReference)
-                {
-                    TgaTextureSize = -1; // If extended material (stream len >= 36).
-                }
-
-                if (isExtendedMaterial)
-                {
-                    _creationTimeSinceEpoch = reader.ReadInt64();
-                    // The rest of the stream holds the name + terminating zero.
-                    if (stream.Length > stream.Position)
-                    {
-                        Texture = reader.ReadNullTerminatedString();
-                    }
-                }
-                else
-                {
-                    // Fix SH3 bug on modded files, where remaining stream size is invalid, probably due to hex editing.
-                    TgaTextureSize = 0;
-                }
+                TgaTextureSize = -1; // If extended material (stream len >= 36).
             }
 
-            // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
-            if (stream.Length > stream.Position)
+            if (isExtendedMaterial)
             {
-                stream.Position = stream.Length;
+                _creationTimeSinceEpoch = await reader.ReadInt64Async(cancellationToken).ConfigureAwait(false);
+                // The rest of the stream holds the name + terminating zero.
+                if (stream.Length > stream.Position)
+                {
+                    Texture = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+            else
+            {
+                // Fix SH3 bug on modded files, where remaining stream size is invalid, probably due to hex editing.
+                TgaTextureSize = 0;
             }
         }
 
-        return Task.CompletedTask;
+        // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
+        if (stream.Length > stream.Position)
+        {
+            stream.Position = stream.Length;
+        }
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteByteAsync(Opacity, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Diffuse.B, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Diffuse.G, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Diffuse.R, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteByteAsync((byte)SpecularMode, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Specular.B, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Specular.G, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Specular.R, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteByteAsync(SpecularStrength, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Glossiness, cancellationToken).ConfigureAwait(false);
+        await writer.WriteByteAsync(Emission, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteByteAsync(byte.MinValue, cancellationToken).ConfigureAwait(false);
+        await writer.WriteInt32Async((int)Attributes, cancellationToken).ConfigureAwait(false);
+
+        if (HasTextureReference)
         {
-            writer.Write(Id);
-
-            writer.Write(Opacity);
-            writer.Write(Diffuse.B);
-            writer.Write(Diffuse.G);
-            writer.Write(Diffuse.R);
-
-            writer.Write((byte)SpecularMode);
-            writer.Write(Specular.B);
-            writer.Write(Specular.G);
-            writer.Write(Specular.R);
-
-            writer.Write(SpecularStrength);
-            writer.Write(Glossiness);
-            writer.Write(Emission);
-
-            writer.Write(byte.MinValue);
-            writer.Write((int)Attributes);
-
-            if (HasTextureReference)
-            {
-                /*				if (_tgaTextureSize == -1)
+            /*                  if (_tgaTextureSize == -1)
                                 {
                                     // Get size of EmbeddedImage.
                                     if (ParentFile != null)
@@ -270,20 +265,17 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
                                     if (_tgaTextureSize == -1)
                                         _tgaTextureSize = 0;
                                 }*/
-                writer.Write(TgaTextureSize);
-                writer.Write(_creationTimeSinceEpoch);
-                if (!string.IsNullOrEmpty(Texture))
-                {
-                    writer.Write(Texture, '\0');
-                }
-            }
-            else
+            await writer.WriteInt32Async(TgaTextureSize, cancellationToken).ConfigureAwait(false);
+            await writer.WriteInt64Async(_creationTimeSinceEpoch, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(Texture))
             {
-                writer.Write(0); // Texture size is 0.
+                await writer.WriteNullTerminatedStringAsync(Texture, cancellationToken).ConfigureAwait(false);
             }
         }
-
-        return Task.CompletedTask;
+        else
+        {
+            await writer.WriteInt32Async(0, cancellationToken).ConfigureAwait(false); // Texture size is 0.
+        }
     }
 
     private static MaterialAttributes SetOrUnset(MaterialAttributes flags, MaterialAttributes bit, bool condition)
