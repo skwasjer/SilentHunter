@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using SilentHunter.Controllers;
 using SilentHunter.FileFormats.ChunkedFiles;
 using SilentHunter.FileFormats.Dat;
+using SilentHunter.FileFormats.Dat.Chunks;
 using SilentHunter.FileFormats.Dat.Controllers;
 using SilentHunter.FileFormats.Dat.Controllers.Serialization;
 using SilentHunter.FileFormats.Off;
@@ -26,6 +27,8 @@ public static class ServiceCollectionExtensions
         var c = new SilentHunterParsersConfigurer(services);
         configurer(c);
 
+        services.TryAddSingleton<IFileFactory, FileFactory>();
+
         services.AddDatFile();
         services.AddOffFile();
         services.AddSdlFile();
@@ -35,12 +38,14 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddSdlFile(this IServiceCollection services)
     {
+        services.TryAddTransient<ISilentHunterFile<SoundInfo>, SdlFile>();
         services.TryAddTransient<SdlFile>();
         return services;
     }
 
     private static IServiceCollection AddOffFile(this IServiceCollection services)
     {
+        services.TryAddTransient<ISilentHunterFile<OffCharacter>, OffFile>();
         services.TryAddTransient<OffFile>();
         return services;
     }
@@ -57,6 +62,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IChunkResolver<DatFile.Magics>, DatChunkResolver>();
         services.TryAddScoped<IChunkActivator, DependencyInjectionChunkActivator>();
 
+        services.TryAddTransient<ISilentHunterFile<DatChunk>, DatFile>();
         services.TryAddTransient<DatFile>();
         return services;
     }

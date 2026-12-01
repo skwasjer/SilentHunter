@@ -91,21 +91,20 @@ services
 ### DatFile
 
 ```csharp
-IServiceProvider serviceProvider = ...  // Or inject into your classes directly.
+IFileFactory fileFactory = ...  // Ctor injected.
 
-// Request (transient) instance of DatFile
-DatFile datFile = serviceProvider.GetRequiredService<DatFile>();
-using (var fsIn = File.OpenRead(...))
-using (var fsOut = File.OpenWrite(...))
-{
-    await datFile.LoadAsync(fsIn);
+// Create a new file instance.
+using DatFile datFile = fileFactory.CreateFile<DatFile>();
+using var fsIn = File.OpenRead(...);
+using var fsOut = File.OpenWrite(...);
 
-    var newChunk = datFile.CreateChunk<LabelChunk>();
-    newChunk.Text = "My new label";
-    datFile.Chunks.Add(newChunk);
+await datFile.LoadAsync(fsIn);
 
-    await datFile.SaveAsync(fsOut);
-}
+var newChunk = datFile.CreateChunk<LabelChunk>();
+newChunk.Text = "My new label";
+datFile.Chunks.Add(newChunk);
+
+await datFile.SaveAsync(fsOut);
 ```
 
 > This example uses `IServiceProvider` directly. It is better to design classes and inject `DatFile`, `SdlFile` or `OffFile` instances in there to work with.
@@ -115,7 +114,7 @@ using (var fsOut = File.OpenWrite(...))
 For SDL and OFF files, the principle is the same. Simply request a new instance from the service container or inject into a class:
 
 ```csharp
-SdlFile sdlFile = serviceProvider.GetRequiredService<SdlFile>();
+SdlFile sdlFile = fileFactory.CreateFile<SdlFile>();
 await sdlFile.LoadAsync(..filename..);
 var newSound = new SoundInfo
 {
@@ -125,10 +124,11 @@ var newSound = new SoundInfo
     ..
 };
 sdlFile.Add(newSound);
+// save omitted
 ```
 
 ```csharp
-OffFile offFile = serviceProvider.GetRequiredService<OffFile>();
+OffFile offFile = fileFactory.CreateFile<OffFile>();
 await offFile.LoadAsync(..filename..);
 var newChar = new OffCharacter
 {
@@ -142,6 +142,7 @@ var newChar = new OffCharacter
     }
 }
 offFile.Add(newChar);
+// save omitted
 ```
 
 ### Contributions
