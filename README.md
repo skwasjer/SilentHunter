@@ -107,8 +107,6 @@ datFile.Chunks.Add(newChunk);
 await datFile.SaveAsync(fsOut);
 ```
 
-> This example uses `IServiceProvider` directly. It is better to design classes and inject `DatFile`, `SdlFile` or `OffFile` instances in there to work with.
-
 ### SdlFile / OffFile
 
 For SDL and OFF files, the principle is the same. Simply request a new instance from the service container or inject into a class:
