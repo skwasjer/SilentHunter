@@ -1,6 +1,4 @@
-﻿using System.IO;
-using System.Threading.Tasks;
-using SilentHunter.FileFormats.IO;
+﻿using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
@@ -21,22 +19,16 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
         Magic = magic;
     }
 
-    /// <summary>
-    /// When implemented, deserializes the implemented class from specified <paramref name="stream" />.
-    /// </summary>
-    /// <param name="stream">The stream.</param>
-    Task IRawSerializable.DeserializeAsync(Stream stream)
+    /// <inheritdoc />
+    Task IRawSerializable.DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        return DeserializeAsync(stream);
+        return DeserializeAsync(stream, cancellationToken);
     }
 
-    /// <summary>
-    /// When implemented, serializes the implemented class to specified <paramref name="stream" />.
-    /// </summary>
-    /// <param name="stream">The stream.</param>
-    Task IRawSerializable.SerializeAsync(Stream stream)
+    /// <inheritdoc />
+    Task IRawSerializable.SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        return SerializeAsync(stream);
+        return SerializeAsync(stream, cancellationToken);
     }
 
     /// <summary>
@@ -95,27 +87,29 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     }
 
     /// <summary>
-    /// When implemented, deserializes the implemented class from specified <paramref name="stream" />.
+    /// Deserializes the implemented class from specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream.</param>
-    protected virtual Task DeserializeAsync(Stream stream)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    protected virtual Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         _size = stream.Length - stream.Position;
         byte[] buffer = Bytes = new byte[_size];
-        return stream.ReadAsync(buffer, 0, (int)_size);
+        return stream.ReadAsync(buffer, 0, (int)_size, cancellationToken);
     }
 
     /// <summary>
-    /// When implemented, serializes the implemented class to specified <paramref name="stream" />.
+    /// Serializes the implemented class to specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream.</param>
-    protected virtual Task SerializeAsync(Stream stream)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    protected virtual Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        if (Bytes == null || Bytes.Length == 0)
+        if (Bytes is null || Bytes.Length == 0)
         {
             return Task.CompletedTask;
         }
 
-        return stream.WriteAsync(Bytes, 0, Bytes.Length);
+        return stream.WriteAsync(Bytes, 0, Bytes.Length, cancellationToken);
     }
 }

@@ -1,6 +1,5 @@
-﻿using System.IO;
-using System.Numerics;
-using System.Threading.Tasks;
+﻿using System.Numerics;
+using SilentHunter.FileFormats.IO;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -46,36 +45,30 @@ public sealed class PlacementChunk : DatChunk
     public ulong NodeId { get; set; }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
-        {
-            Id = reader.ReadUInt64();
-            ParentId = reader.ReadUInt64();
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
-            NodeId = reader.ReadUInt64();
+        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
 
-            Offset = reader.ReadStruct<Vector3>();
-            Rotation = reader.ReadStruct<Vector3>();
-        }
+        NodeId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
 
-        return Task.CompletedTask;
+        Offset = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
+        Rotation = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
-        {
-            writer.Write(Id);
-            writer.Write(ParentId);
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-            writer.Write(NodeId);
+        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
+        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
 
-            writer.WriteStruct(Offset);
-            writer.WriteStruct(Rotation);
-        }
+        await writer.WriteUInt64Async(NodeId, cancellationToken).ConfigureAwait(false);
 
-        return Task.CompletedTask;
+        await writer.WriteStructAsync(Offset, cancellationToken).ConfigureAwait(false);
+        await writer.WriteStructAsync(Rotation, cancellationToken).ConfigureAwait(false);
     }
 }

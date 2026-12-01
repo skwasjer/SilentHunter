@@ -1,9 +1,6 @@
-﻿using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using SilentHunter.FileFormats.ChunkedFiles;
+﻿using SilentHunter.FileFormats.ChunkedFiles;
 using SilentHunter.FileFormats.Dat.Controllers;
+using SilentHunter.Testing.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -104,7 +101,7 @@ public class ControllerDataChunkTests
         using (var ms = new MemoryStream())
         {
             // Act
-            await chunk.SerializeAsync(ms, false);
+            await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
             // Assert
             ms.ToArray().Should().BeEquivalentTo(expectedRawData);
@@ -122,10 +119,10 @@ public class ControllerDataChunkTests
 
         using var ms = new MemoryStream(rawData);
         // Act
-        await _sut.DeserializeAsync(ms, false);
+        await _sut.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
         ms.SetLength(0);
 
-        await _sut.SerializeAsync(ms, false);
+        await _sut.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         ms.ToArray().Should().BeEquivalentTo(rawData);
@@ -144,10 +141,11 @@ public class ControllerDataChunkTests
 
         using var ms = new MemoryStream(rawData);
         // Act
-        await _sut.DeserializeAsync(ms, false);
+        await _sut.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
         ms.SetLength(0);
 
         // Assert
+        _controllerReaderMock.DidNotReceive().Read(Arg.Any<Stream>(), Arg.Any<string>());
         _sut.ControllerData.Should().BeSameAs(controller);
         _controllerReaderMock.Received(1).Read(Arg.Any<Stream>(), null);
     }
@@ -163,12 +161,12 @@ public class ControllerDataChunkTests
             .Returns(controller);
 
         using var ms = new MemoryStream(rawData);
-        await _sut.DeserializeAsync(ms, false);
+        await _sut.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
         object ctrl = _sut.ControllerData;
         ms.SetLength(0);
 
         // Act
-        await _sut.SerializeAsync(ms, false);
+        await _sut.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         _controllerWriterMock.Received(1).Write(ms, ctrl);
@@ -185,7 +183,7 @@ public class ControllerDataChunkTests
             .Returns(controller);
 
         using var ms = new MemoryStream(rawData);
-        await _sut.DeserializeAsync(ms, false);
+        await _sut.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
         // ReSharper disable once RedundantAssignment
         object ctrl = _sut.ControllerData;
         _controllerWriterMock.ClearReceivedCalls();
@@ -208,7 +206,7 @@ public class ControllerDataChunkTests
             .Returns(unsupportedController);
 
         using var ms = new MemoryStream(rawData);
-        await _sut.DeserializeAsync(ms, false);
+        await _sut.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Act
         object ctrl = _sut.ControllerData;
@@ -227,12 +225,12 @@ public class ControllerDataChunkTests
         object newController = new();
 
         using var ms = new MemoryStream(rawData);
-        await _sut.DeserializeAsync(ms, false);
+        await _sut.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
         ms.SetLength(0);
 
         // Act
         _sut.ControllerData = newController;
-        await _sut.SerializeAsync(ms, false);
+        await _sut.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         _controllerReaderMock.DidNotReceive().Read(Arg.Any<Stream>(), Arg.Any<string>());
@@ -251,12 +249,65 @@ public class ControllerDataChunkTests
         _sut.ParentFile.Chunks.Returns(parentFileChunks);
 
         using var ms = new MemoryStream(rawData);
-        await _sut.DeserializeAsync(ms, false);
+        await _sut.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Act
         object ctrl = _sut.ControllerData;
 
         // Assert
         _controllerReaderMock.Received(1).Read(Arg.Any<Stream>(), "Match me!");
+    }
+
+    [Fact]
+    public async Task DeserializeAsync_should_cancel_before_reading_cached_controller_bytes()
+    {
+        byte[] rawData = [0x7b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x6c];
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(rawData, cancellationTokenSource, 2);
+
+        // Act
+        Func<Task> action = () => _sut.DeserializeAsync(stream, false, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        _controllerReaderMock.DidNotReceive().Read(Arg.Any<Stream>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task SerializeAsync_should_cancel_during_cached_controller_byte_write()
+    {
+        byte[] rawData = [0x7b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x6c];
+        using var input = new MemoryStream(rawData);
+        await _sut.DeserializeAsync(input, false, TestContext.Current.CancellationToken);
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource, 2);
+
+        // Act
+        Func<Task> action = () => _sut.SerializeAsync(stream, false, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        _controllerWriterMock.DidNotReceive().Write(Arg.Any<Stream>(), Arg.Any<object>());
+    }
+
+    [Fact]
+    public async Task SerializeAsync_should_observe_cancellation_after_synchronous_controller_write()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        var chunk = new ControllerDataChunk(_controllerReaderMock, _controllerWriterMock)
+        {
+            ControllerData = new object()
+        };
+        _controllerWriterMock
+            .When(writer => writer.Write(Arg.Any<Stream>(), Arg.Any<object>()))
+            .Do(_ => cancellationTokenSource.Cancel());
+        using var stream = new MemoryStream();
+
+        // Act
+        Func<Task> action = () => chunk.SerializeAsync(stream, false, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        _controllerWriterMock.Received(1).Write(Arg.Any<Stream>(), Arg.Any<object>());
     }
 }

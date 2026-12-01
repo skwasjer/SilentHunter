@@ -1,6 +1,4 @@
 ﻿using System.Diagnostics;
-using System.IO;
-using System.Threading.Tasks;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -16,11 +14,11 @@ internal sealed class S3DSettingsChunk : DatChunk
     }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
 #if DEBUG
         Debug.WriteLine("Contains S3DSettings : " + stream.GetBaseStreamName());
 #endif
-        return base.DeserializeAsync(stream);
+        return base.DeserializeAsync(stream, cancellationToken);
     }
 }

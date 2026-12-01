@@ -1,7 +1,4 @@
-﻿using System;
-using System.IO;
-
-namespace SilentHunter.FileFormats.IO;
+﻿namespace SilentHunter.FileFormats.IO;
 
 /// <summary>
 /// Wraps a stream into a specific isolated region.
@@ -172,51 +169,12 @@ public class RegionStream : Stream
         }
     }
 
-    /// <summary>
-    /// When overridden in a derived class, reads a sequence of bytes from the current stream and advances the position within the stream by the number of bytes read.
-    /// </summary>
-    /// <returns>
-    /// The total number of bytes read into the buffer. This can be less than the number of bytes requested if that many bytes are not currently available, or zero (0) if the end of the stream has been reached.
-    /// </returns>
-    /// <param name="buffer">An array of bytes. When this method returns, the buffer contains the specified byte array with the values between <paramref name="offset" /> and (<paramref name="offset" /> + <paramref name="count" /> - 1) replaced by the bytes read from the current source. </param>
-    /// <param name="offset">The zero-based byte offset in <paramref name="buffer" /> at which to begin storing the data read from the current stream. </param>
-    /// <param name="count">The maximum number of bytes to be read from the current stream. </param>
-    /// <exception cref="T:System.ArgumentException">The sum of <paramref name="offset" /> and <paramref name="count" /> is larger than the buffer length. </exception>
-    /// <exception cref="T:System.ArgumentNullException"><paramref name="buffer" /> is null. </exception>
-    /// <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="offset" /> or <paramref name="count" /> is negative. </exception>
-    /// <exception cref="T:System.IO.IOException">An I/O error occurs. </exception>
-    /// <exception cref="T:System.NotSupportedException">The stream does not support reading. </exception>
-    /// <exception cref="T:System.ObjectDisposedException">Methods were called after the stream was closed. </exception>
+    /// <inheritdoc />
     public override int Read(byte[] buffer, int offset, int count)
     {
-        if (buffer == null)
+        if (IsReadArgsInvalid(buffer, offset, count, out Exception ex))
         {
-            throw new ArgumentNullException(nameof(buffer));
-        }
-
-        if (offset + count > buffer.Length)
-        {
-            throw new ArgumentException();
-        }
-
-        if (offset < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(offset));
-        }
-
-        if (count < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(count));
-        }
-
-        if (_disposed)
-        {
-            throw new ObjectDisposedException(GetType().Name);
-        }
-
-        if (!CanRead)
-        {
-            throw new NotSupportedException();
+            throw ex;
         }
 
         // We are at end of stream?
@@ -232,6 +190,29 @@ public class RegionStream : Stream
         }
 
         return BaseStream.Read(buffer, offset, count);
+    }
+
+    /// <inheritdoc />
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        if (IsReadArgsInvalid(buffer, offset, count, out Exception ex))
+        {
+            throw ex;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (Position >= Length)
+        {
+            return Task.FromResult(0);
+        }
+
+        if (Position + count > Length)
+        {
+            count = (int)(Length - Position);
+        }
+
+        return BaseStream.ReadAsync(buffer, offset, count, cancellationToken);
     }
 
     /// <summary>
@@ -326,19 +307,25 @@ public class RegionStream : Stream
     /// <exception cref="T:System.ObjectDisposedException"><see cref="M:System.IO.Stream.Write(System.Byte[],System.Int32,System.Int32)" /> was called after the stream was closed.</exception>
     public override void Write(byte[] buffer, int offset, int count)
     {
-        if (_disposed)
+        if (IsWriteArgsInvalid(buffer, offset, count, out Exception ex))
         {
-            throw new ObjectDisposedException(GetType().Name);
+            throw ex;
         }
-
-        if (!CanWrite)
-        {
-            throw new NotSupportedException();
-        }
-
-        // TODO: we can actually exceed the bounds of the region. Add range checks.
 
         BaseStream.Write(buffer, offset, count);
+    }
+
+    /// <inheritdoc />
+    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        if (IsWriteArgsInvalid(buffer, offset, count, out Exception ex))
+        {
+            throw ex;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return BaseStream.WriteAsync(buffer, offset, count, cancellationToken);
     }
 
     /// <summary>
@@ -349,5 +336,68 @@ public class RegionStream : Stream
     {
         _disposed = true;
         base.Dispose(disposing);
+    }
+
+    private bool IsReadArgsInvalid(byte[] buffer, int offset, int count, out Exception ex)
+    {
+        ex = null;
+        if (IsArgsInvalid(buffer, offset, count, out ex))
+        {
+            return true;
+        }
+
+        if (!CanRead)
+        {
+            ex = new NotSupportedException();
+        }
+
+        return ex is not null;
+    }
+
+    private bool IsWriteArgsInvalid(byte[] buffer, int offset, int count, out Exception ex)
+    {
+        ex = null;
+        if (IsArgsInvalid(buffer, offset, count, out ex))
+        {
+            return true;
+        }
+
+        if (!CanWrite)
+        {
+            ex = new NotSupportedException();
+        }
+        else if (Position + count > Length)
+        {
+            ex = new IOException("The write exceeds the region bounds.");
+        }
+
+        return ex is not null;
+    }
+
+    private bool IsArgsInvalid(byte[] buffer, int offset, int count, out Exception ex)
+    {
+        ex = null;
+        if (_disposed)
+        {
+            ex = new ObjectDisposedException(GetType().Name);
+        }
+        else if (buffer is null)
+        {
+            ex = new ArgumentNullException(nameof(buffer));
+        }
+        else if (offset < 0)
+        {
+            ex = new ArgumentOutOfRangeException(nameof(offset));
+        }
+        else if (count < 0)
+        {
+            ex = new ArgumentOutOfRangeException(nameof(count));
+        }
+        else if (offset + count > buffer.Length)
+        {
+            ex = new ArgumentException();
+        }
+
+        return ex is not null;
     }
 }

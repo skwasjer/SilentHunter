@@ -1,6 +1,4 @@
-﻿using System;
-using System.IO;
-using System.Threading.Tasks;
+﻿using SilentHunter.FileFormats.IO;
 
 #if DEBUG
 
@@ -57,34 +55,28 @@ namespace SilentHunter.FileFormats.Dat.Chunks
         /// </summary>
         public override bool SupportsParentId { get => true; }
 
-        /// <summary>
-        /// Deserializes the chunk.
-        /// </summary>
-        /// <param name="stream">The stream to read from.</param>
-        protected override Task DeserializeAsync(Stream stream)
+        /// <inheritdoc />
+        protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
         {
-            using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+            using (var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true))
             {
-                Id = reader.ReadUInt32(); // Read an id as an uint.
-                ParentId = reader.ReadUInt32(); // Read an id as an uint.
+                Id = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false); // Read an id as an uint.
+                ParentId = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false); // Read an id as an uint.
             }
 
-            return base.DeserializeAsync(stream);
+            await base.DeserializeAsync(stream, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// Serializes the chunk.
-        /// </summary>
-        /// <param name="stream">The stream to write to.</param>
-        protected override Task SerializeAsync(Stream stream)
+        /// <inheritdoc />
+        protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
         {
-            using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
+            using (var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true))
             {
-                writer.Write((uint)Id);
-                writer.Write((uint)ParentId);
+                await writer.WriteUInt32Async((uint)Id, cancellationToken).ConfigureAwait(false);
+                await writer.WriteUInt32Async((uint)ParentId, cancellationToken).ConfigureAwait(false);
             }
 
-            return base.SerializeAsync(stream);
+            await base.SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
         }
     }
 }

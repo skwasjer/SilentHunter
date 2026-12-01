@@ -1,8 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading.Tasks;
-using SilentHunter.FileFormats.Extensions;
+﻿using SilentHunter.FileFormats.Extensions;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -47,45 +44,35 @@ public sealed class BodyPartsChunk : DatChunk
     /// </summary>
     public override bool SupportsId { get => true; }
 
-    /// <summary>
-    /// Deserializes the chunk.
-    /// </summary>
-    /// <param name="stream">The stream to read from.</param>
-    protected override Task DeserializeAsync(Stream stream)
+    /// <inheritdoc />
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        Id = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false); // Read an id as an uint.
+
+        Parts.Clear();
+
+        int partCount = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        for (int i = 0; i < partCount; i++)
         {
-            Id = reader.ReadUInt32(); // Read an id as an uint.
-
-            Parts.Clear();
-
-            int partCount = reader.ReadInt32();
-            for (int i = 0; i < partCount; i++)
-            {
-                Parts.Add(reader.ReadNullTerminatedString());
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            Parts.Add(await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false));
         }
-
-        return Task.CompletedTask;
     }
 
-    /// <summary>
-    /// Serializes the chunk.
-    /// </summary>
-    /// <param name="stream">The stream to write to.</param>
-    protected override Task SerializeAsync(Stream stream)
+    /// <inheritdoc />
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        await writer.WriteUInt32Async((uint)Id, cancellationToken).ConfigureAwait(false); // Write an id as an uint.
+
+        await writer.WriteInt32Async(Parts.Count, cancellationToken).ConfigureAwait(false);
+        foreach (string partName in Parts)
         {
-            writer.Write((uint)Id); // Write an id as an uint.
-
-            writer.Write(Parts.Count);
-            foreach (string partName in Parts)
-            {
-                writer.Write(partName, '\0');
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            await writer.WriteNullTerminatedStringAsync(partName, cancellationToken).ConfigureAwait(false);
         }
-
-        return Task.CompletedTask;
     }
 }

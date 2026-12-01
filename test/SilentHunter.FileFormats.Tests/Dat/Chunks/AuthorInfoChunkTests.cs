@@ -40,7 +40,7 @@ public class AuthorInfoChunkTests
 
         using var ms = new MemoryStream();
         // Act
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         ms.ToArray().Should().BeEquivalentTo(expectedRawData);
@@ -55,7 +55,7 @@ public class AuthorInfoChunkTests
 
         using var ms = new MemoryStream();
         // Act
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         ms.ToArray().Should().BeEquivalentTo(expectedRawData);
@@ -72,12 +72,12 @@ public class AuthorInfoChunkTests
         };
 
         using var ms = new MemoryStream();
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
         ms.Position = 0;
 
         // Act
         var deserializedChunk = new AuthorInfoChunk();
-        await deserializedChunk.DeserializeAsync(ms, false);
+        await deserializedChunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         deserializedChunk.Should().BeEquivalentTo(chunk, options => options.Excluding(c => c.UnknownData));
@@ -89,13 +89,13 @@ public class AuthorInfoChunkTests
     {
         var chunk = new AuthorInfoChunk { Author = "skwas", Description = "My file" };
         using var ms = new MemoryStream();
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
         // Add garbage to end.
         ms.Write([0x1, 0x2], 0, 2);
         ms.Position = 0;
 
         // Act
-        await chunk.DeserializeAsync(ms, false);
+        await chunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         ms.Should().BeEof();

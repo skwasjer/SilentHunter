@@ -1,7 +1,4 @@
-﻿using System;
-using System.IO;
-
-namespace SilentHunter.FileFormats.IO;
+﻿namespace SilentHunter.FileFormats.IO;
 
 public class RegionStreamTests
 {
@@ -125,5 +122,51 @@ public class RegionStreamTests
         action.Should().Throw<IOException>("because offset exceeds start of stream");
         s.Position.Should().Be(length - 50, "because position should not have changed");
         s.BaseStream.Position.Should().Be(origin + length - 50);
+    }
+
+    [Fact]
+    public async Task ReadAsync_should_stop_at_region_boundary()
+    {
+        using var baseStream = new MemoryStream([1, 2, 3, 4]);
+        using var regionStream = new RegionStream(baseStream, 2);
+        var buffer = new byte[4];
+
+        // Act
+        int bytesRead = await regionStream.ReadAsync(buffer, 0, buffer.Length, TestContext.Current.CancellationToken);
+
+        // Assert
+        bytesRead.Should().Be(2);
+        buffer[0].Should().Be(1);
+        buffer[1].Should().Be(2);
+        baseStream.Position.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ReadAsync_should_honor_cancellation_at_region_end()
+    {
+        using var baseStream = new MemoryStream([1]);
+        using var regionStream = new RegionStream(baseStream, 0);
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+
+        // Act
+        Func<Task> action = () => regionStream.ReadAsync(new byte[1], 0, 1, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task WriteAsync_should_not_write_past_region_boundary()
+    {
+        using var baseStream = new MemoryStream([1, 2]);
+        using var regionStream = new RegionStream(baseStream, 2, false);
+
+        // Act
+        Func<Task> action = () => regionStream.WriteAsync(new byte[3], 0, 3, TestContext.Current.CancellationToken);
+
+        // Assert
+        await action.Should().ThrowAsync<IOException>();
+        baseStream.ToArray().Should().Equal(1, 2);
     }
 }

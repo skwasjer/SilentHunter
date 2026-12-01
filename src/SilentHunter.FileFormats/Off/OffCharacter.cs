@@ -1,8 +1,5 @@
-﻿using System;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Drawing;
-using System.IO;
-using System.Threading.Tasks;
 using SilentHunter.FileFormats.Extensions;
 using SilentHunter.FileFormats.IO;
 
@@ -24,26 +21,24 @@ public sealed class OffCharacter : IRawSerializable, ICloneable, IEquatable<OffC
     /// </summary>
     public Rectangle BoundingBox { get; set; }
 
-    Task IRawSerializable.DeserializeAsync(Stream stream)
+    async Task IRawSerializable.DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
-        {
-            Character = reader.ReadChar();
-            BoundingBox = reader.ReadStruct<Rectangle>();
-        }
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.CompletedTask;
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        Character = await reader.ReadCharAsync(cancellationToken).ConfigureAwait(false);
+        BoundingBox = await reader.ReadStructAsync<Rectangle>(cancellationToken).ConfigureAwait(false);
     }
 
-    Task IRawSerializable.SerializeAsync(Stream stream)
+    async Task IRawSerializable.SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
-        {
-            writer.Write(Character);
-            writer.WriteStruct(BoundingBox);
-        }
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.CompletedTask;
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        await writer.WriteCharAsync(Character, cancellationToken).ConfigureAwait(false);
+        await writer.WriteStructAsync(BoundingBox, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

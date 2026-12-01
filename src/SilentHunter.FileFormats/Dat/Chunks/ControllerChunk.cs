@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
-using System.IO;
-using System.Threading.Tasks;
 using SilentHunter.FileFormats.Extensions;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -35,53 +34,47 @@ public sealed class ControllerChunk : DatChunk
     public override bool SupportsParentId { get => true; }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        // Read id and parent id.
+        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+
+        // Skip byte.
+        byte alwaysZero = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+        Debug.Assert(alwaysZero == byte.MinValue, "Controllers: expecting byte=0.");
+
+        // The rest of the stream holds the name + terminating zero.
+        if (stream.Length > stream.Position)
         {
-            // Read id and parent id.
-            Id = reader.ReadUInt64();
-            ParentId = reader.ReadUInt64();
+            Name = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
 
-            // Skip byte.
-            byte alwaysZero = reader.ReadByte();
-            Debug.Assert(alwaysZero == byte.MinValue, "Controllers: expecting byte=0.");
-
-            // The rest of the stream holds the name + terminating zero.
+            // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
             if (stream.Length > stream.Position)
             {
-                Name = reader.ReadNullTerminatedString();
-
-                // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
-                if (stream.Length > stream.Position)
-                {
-                    stream.Position = stream.Length;
-                }
+                stream.Position = stream.Length;
             }
         }
-
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        // Write id and parent id.
+        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
+        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+
+        // Zero byte.
+        await writer.WriteByteAsync(byte.MinValue, cancellationToken).ConfigureAwait(false);
+
+        // Write name + terminating zero.
+        if (Name is not null)
         {
-            // Write id and parent id.
-            writer.Write(Id);
-            writer.Write(ParentId);
-
-            // Zero byte.
-            writer.Write(byte.MinValue);
-
-            // Write name + terminating zero.
-            if (Name != null)
-            {
-                writer.Write(Name, '\0');
-            }
+            await writer.WriteNullTerminatedStringAsync(Name, cancellationToken).ConfigureAwait(false);
         }
-
-        return Task.CompletedTask;
     }
 }

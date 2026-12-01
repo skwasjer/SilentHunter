@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading.Tasks;
-
-namespace SilentHunter.FileFormats;
+﻿namespace SilentHunter.FileFormats;
 
 /// <summary>
 /// Describes means of loading/saving Silent Hunter files.
@@ -14,19 +9,21 @@ public interface ISilentHunterFile
     /// Loads from specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream to load from.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="IOException">Thrown when an IO error occurs.</exception>
     /// <exception cref="SilentHunterParserException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
-    public Task LoadAsync(Stream stream);
+    public Task LoadAsync(Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Saves to specified <paramref name="stream" />.
     /// </summary>
     /// <param name="stream">The stream to write to.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="IOException">Thrown when an IO error occurs.</exception>
     /// <exception cref="SilentHunterParserException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
-    public Task SaveAsync(Stream stream);
+    public Task SaveAsync(Stream stream, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -42,4 +39,4 @@ public interface ISilentHunterFile<T> : ISilentHunterFile
     /// <para>If <see cref="ISilentHunterFile.SaveAsync" /> is called, it saves the items in this collection to the file.</para>
     /// </remarks>
     IList<T> Items { get; }
-};
+}

@@ -1,7 +1,5 @@
-﻿using System;
-using System.IO;
-using System.Threading.Tasks;
-using SilentHunter.FileFormats.Extensions;
+﻿using SilentHunter.FileFormats.Extensions;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
 #if DEBUG
@@ -69,49 +67,43 @@ public sealed class Animation1Chunk : DatChunk
     public override bool SupportsParentId { get => true; }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        Id = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false);
+        // Read the parent id.
+        ParentId = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false);
+
+        // The rest of the stream holds the name + terminating zero.
+        if (stream.Length > stream.Position)
         {
-            Id = reader.ReadUInt32();
-            // Read the parent id.
-            ParentId = reader.ReadUInt32();
-
-            // The rest of the stream holds the name + terminating zero.
-            if (stream.Length > stream.Position)
-            {
-                Name = reader.ReadNullTerminatedString();
-            }
-
-            // Make sure we are at end of stream.
-            //if (stream.Length > stream.Position)
-            //	stream.Position = stream.Length;
-            //Debug.WriteLine(_texture);
+            Name = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return Task.CompletedTask;
+        // Make sure we are at end of stream.
+        //if (stream.Length > stream.Position)
+        //	stream.Position = stream.Length;
+        //Debug.WriteLine(_texture);
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        // Write the parent id.
+        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+
+        // Write name + terminating zero.
+        if (!string.IsNullOrEmpty(Name))
         {
-            // Write the parent id.
-            writer.Write(ParentId);
-
-            // Write name + terminating zero.
-            if (!string.IsNullOrEmpty(Name))
-            {
-                writer.Write(Name, '\0');
-            }
-            else
-            {
-                writer.Write(byte.MinValue);
-            }
+            await writer.WriteNullTerminatedStringAsync(Name, cancellationToken).ConfigureAwait(false);
         }
-
-        return Task.CompletedTask;
+        else
+        {
+            await writer.WriteByteAsync(byte.MinValue, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />

@@ -69,7 +69,7 @@ public class ModelChunkTests
         using var ms = new MemoryStream(rawChunkData);
         // Act
         var deserializedChunk = new ModelChunk();
-        await deserializedChunk.DeserializeAsync(ms, false);
+        await deserializedChunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         // For purpose of test, we use a very lax epsilon, since our vectors above are not remotely as precise as the binary representation.
@@ -89,12 +89,12 @@ public class ModelChunkTests
         ModelChunk chunk = GetPopulatedModelChunk(includeNormals);
 
         using var ms = new MemoryStream();
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
         ms.Position = 0;
 
         // Act
         var deserializedChunk = new ModelChunk();
-        await deserializedChunk.DeserializeAsync(ms, false);
+        await deserializedChunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         deserializedChunk.Should()
@@ -114,12 +114,12 @@ public class ModelChunkTests
         var chunk = new ModelChunk();
 
         using var ms = new MemoryStream(rawChunkData);
-        await chunk.DeserializeAsync(ms, false);
+        await chunk.DeserializeAsync(ms, false, TestContext.Current.CancellationToken);
         // Clear out stream.
         ms.SetLength(0);
 
         // Act
-        await chunk.SerializeAsync(ms, false);
+        await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
         ms.ToArray().Should().BeEquivalentTo(rawChunkData);

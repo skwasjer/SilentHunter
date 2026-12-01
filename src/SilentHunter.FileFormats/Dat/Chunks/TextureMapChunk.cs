@@ -1,8 +1,6 @@
-﻿using System;
-using System.Diagnostics;
-using System.IO;
-using System.Threading.Tasks;
+﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -91,94 +89,88 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
     }
 
     /// <inheritdoc />
-    protected override Task DeserializeAsync(Stream stream)
+    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new BinaryReader(stream, FileEncoding.Default, true))
+        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen:true);
+
+        // Read id and parent id.
+        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+
+        string name = (await reader.ReadStringAsync(TextureMapNameLength, cancellationToken).ConfigureAwait(false)).TrimEnd('\0');
+
+        switch (name)
         {
-            // Read id and parent id.
-            Id = reader.ReadUInt64();
-            ParentId = reader.ReadUInt64();
+            case "specular":
+                MapType = TextureMapType.SpecularMap;
+                break;
 
-            string name = reader.ReadString(TextureMapNameLength).TrimEnd('\0');
+            case "bump":
+                MapType = TextureMapType.NormalMap;
+                break;
 
-            switch (name)
-            {
-                case "specular":
-                    MapType = TextureMapType.SpecularMap;
-                    break;
-
-                case "bump":
-                    MapType = TextureMapType.NormalMap;
-                    break;
-
-                case "selfillu":
-                    MapType = TextureMapType.AmbientOcclusionMap;
-                    break;
-                default:
-                    MapType = TextureMapType.AmbientOcclusionMap;
-                    break;
-            }
-
-            MapChannel = reader.ReadInt32();
-
-            Attributes = reader.ReadStruct<MaterialAttributes>();
-
-            TgaTextureSize = reader.ReadInt32();
-            _creationTimeSinceEpoch = reader.ReadInt64();
-
-            // The rest of the stream holds the texture name + terminating zero.
-            if (stream.Length > stream.Position)
-            {
-                Texture = reader.ReadNullTerminatedString();
-            }
-
-            // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
-            if (stream.Length > stream.Position)
-            {
-                stream.Position = stream.Length;
-            }
+            case "selfillu":
+                MapType = TextureMapType.AmbientOcclusionMap;
+                break;
+            default:
+                MapType = TextureMapType.AmbientOcclusionMap;
+                break;
         }
 
-        return Task.CompletedTask;
+        MapChannel = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+
+        Attributes = await reader.ReadStructAsync<MaterialAttributes>(cancellationToken).ConfigureAwait(false);
+
+        TgaTextureSize = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        _creationTimeSinceEpoch = await reader.ReadInt64Async(cancellationToken).ConfigureAwait(false);
+
+        // The rest of the stream holds the texture name + terminating zero.
+        if (stream.Length > stream.Position)
+        {
+            Texture = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
+        if (stream.Length > stream.Position)
+        {
+            stream.Position = stream.Length;
+        }
     }
 
     /// <inheritdoc />
-    protected override Task SerializeAsync(Stream stream)
+    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var writer = new BinaryWriter(stream, FileEncoding.Default, true))
+        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        // Write id and parent id.
+        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
+        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+
+        string mapTypeStr;
+        switch (MapType)
         {
-            // Write id and parent id.
-            writer.Write(Id);
-            writer.Write(ParentId);
-
-            string mapTypeStr;
-            switch (MapType)
-            {
-                case TextureMapType.SpecularMap:
-                    mapTypeStr = "specular";
-                    break;
-                case TextureMapType.NormalMap:
-                    mapTypeStr = "bump";
-                    break;
-                case TextureMapType.AmbientOcclusionMap:
-                    mapTypeStr = "selfillu";
-                    break;
-                default:
-                    throw new InvalidOperationException($"Unexpected map type {MapType}.");
-            }
-
-            writer.Write(mapTypeStr.PadRight(TextureMapNameLength, '\0'), false);
-
-            writer.Write(MapChannel);
-
-            writer.WriteStruct(Attributes);
-
-            writer.Write(TgaTextureSize);
-            writer.Write(_creationTimeSinceEpoch);
-
-            writer.Write(Texture, '\0');
+            case TextureMapType.SpecularMap:
+                mapTypeStr = "specular";
+                break;
+            case TextureMapType.NormalMap:
+                mapTypeStr = "bump";
+                break;
+            case TextureMapType.AmbientOcclusionMap:
+                mapTypeStr = "selfillu";
+                break;
+            default:
+                throw new InvalidOperationException($"Unexpected map type {MapType}.");
         }
 
-        return Task.CompletedTask;
+        await writer.WriteStringAsync(mapTypeStr, TextureMapNameLength, cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteInt32Async(MapChannel, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteStructAsync(Attributes, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteInt32Async(TgaTextureSize, cancellationToken).ConfigureAwait(false);
+        await writer.WriteInt64Async(_creationTimeSinceEpoch, cancellationToken).ConfigureAwait(false);
+
+        await writer.WriteNullTerminatedStringAsync(Texture, cancellationToken).ConfigureAwait(false);
     }
 }
