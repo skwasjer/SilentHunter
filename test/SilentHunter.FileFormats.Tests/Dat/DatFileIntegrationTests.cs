@@ -14,11 +14,13 @@ public class DatFileIntegrationTests : IDisposable
     private const string S3DSignature = "\0Modified with S3D - Silent 3ditor (version 0.9.9.0). © 2007-2009 skwas";
 
     private readonly CompiledControllersFixture _compiledControllers;
+    private readonly IFileFactory _fileFactory;
     private readonly Stream _datFileStream;
 
     public DatFileIntegrationTests(CompiledControllersFixture compiledControllers)
     {
         _compiledControllers = compiledControllers ?? throw new ArgumentNullException(nameof(compiledControllers));
+        _fileFactory = _compiledControllers.ServiceProvider.GetRequiredService<IFileFactory>();
 
         _datFileStream = new MemoryStream(GetType().Assembly.GetManifestResourceStream(GetType(), "DatFileTest.dat").ToArray());
         // S3D appends S3DSettings chunk of 12 bytes. Remove it.
@@ -33,7 +35,7 @@ public class DatFileIntegrationTests : IDisposable
     [Fact]
     public async Task Given_loaded_datFile_when_checking_all_controllerData_should_not_contain_byte_arrays()
     {
-        DatFile datFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile datFile = _fileFactory.CreateFile<DatFile>();
 
         // Act
         await datFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
@@ -53,8 +55,8 @@ public class DatFileIntegrationTests : IDisposable
     [Fact]
     public async Task Given_datFile_when_reloading_saved_file_should_be_equivalent()
     {
-        DatFile sourceDatFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
-        DatFile targetDatFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile sourceDatFile = _fileFactory.CreateFile<DatFile>();
+        using DatFile targetDatFile = _fileFactory.CreateFile<DatFile>();
 
         await sourceDatFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
 
@@ -82,7 +84,7 @@ public class DatFileIntegrationTests : IDisposable
     [Fact]
     public async Task Given_loaded_datFile_when_saving_should_be_binary_equivalent()
     {
-        DatFile sourceDatFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile sourceDatFile = _fileFactory.CreateFile<DatFile>();
 
         await sourceDatFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
 
@@ -106,7 +108,7 @@ public class DatFileIntegrationTests : IDisposable
     [Fact]
     public async Task LoadAsync_should_clear_items_before_loading()
     {
-        DatFile sut = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile sut = _fileFactory.CreateFile<DatFile>();
 
         var authorInfoChunk = new AuthorInfoChunk { Author = "test" };
         sut.Chunks.Add(authorInfoChunk);
@@ -131,7 +133,7 @@ public class DatFileIntegrationTests : IDisposable
     {
         using var cancellationTokenSource = new CancellationTokenSource();
         using var stream = new CancellationAfterFirstIoStream(_datFileStream.ToArray(), cancellationTokenSource);
-        DatFile sut = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile sut = _fileFactory.CreateFile<DatFile>();
 
         // Act
         Func<Task> action = () => sut.LoadAsync(stream, cancellationTokenSource.Token);
@@ -148,7 +150,7 @@ public class DatFileIntegrationTests : IDisposable
         byte[] interruptedFile = _datFileStream.ToArray();
         BitConverter.GetBytes(uint.MaxValue).CopyTo(interruptedFile, sizeof(uint));
         using var interruptedStream = new CancellationAfterFirstIoStream(interruptedFile, cancellationTokenSource);
-        DatFile sut = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile sut = _fileFactory.CreateFile<DatFile>();
 
         // Act
         Func<Task> cancelledLoad = () => sut.LoadAsync(interruptedStream, cancellationTokenSource.Token);
@@ -158,7 +160,7 @@ public class DatFileIntegrationTests : IDisposable
         sut.HeaderFlags.Should().Be(uint.MaxValue);
         sut.Chunks.Should().BeEmpty();
 
-        DatFile expected = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile expected = _fileFactory.CreateFile<DatFile>();
         _datFileStream.Position = 0;
         // Act
         await expected.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
@@ -187,7 +189,7 @@ public class DatFileIntegrationTests : IDisposable
     {
         using var cancellationTokenSource = new CancellationTokenSource();
         using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource);
-        DatFile sut = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile sut = _fileFactory.CreateFile<DatFile>();
 
         // Act
         Func<Task> action = () => sut.SaveAsync(stream, cancellationTokenSource.Token);
