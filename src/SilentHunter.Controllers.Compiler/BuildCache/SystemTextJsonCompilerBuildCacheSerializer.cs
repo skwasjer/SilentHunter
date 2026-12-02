@@ -1,9 +1,9 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace SilentHunter.Controllers.Compiler.BuildCache;
 
-internal class SystemTextJsonCompilerBuildCacheSerializer : ICompilerBuildCacheSerializer
+internal sealed class SystemTextJsonCompilerBuildCacheSerializer : ICompilerBuildCacheSerializer
 {
     private readonly JsonSerializerOptions _options = new()
     {

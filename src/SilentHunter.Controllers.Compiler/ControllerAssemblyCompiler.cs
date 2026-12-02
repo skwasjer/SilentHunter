@@ -54,7 +54,7 @@ public class ControllerAssemblyCompiler : IControllerAssemblyCompiler
     /// <param name="applicationName">The application name. This is used in the temp path used to generate the assembly, as to not conflict with other applications that also dynamically compile SilentHunter controllers.</param>
     /// <param name="controllerDir">The path containing controller source files.</param>
     public ControllerAssemblyCompiler(ICSharpCompiler compiler, string applicationName, string controllerDir)
-        : this(new RealFileSystem(), new CompilerBuildCacheJsonSerializer(), compiler, applicationName, controllerDir)
+        : this(new RealFileSystem(), new SystemTextJsonCompilerBuildCacheSerializer(), compiler, applicationName, controllerDir)
     {
     }
 
