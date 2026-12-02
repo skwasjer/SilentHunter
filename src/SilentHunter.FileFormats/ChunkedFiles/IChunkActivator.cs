@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.FileFormats.ChunkedFiles;
+﻿namespace SilentHunter.FileFormats.ChunkedFiles;
 
 /// <summary>
 /// Represents an activator for creating chunks.

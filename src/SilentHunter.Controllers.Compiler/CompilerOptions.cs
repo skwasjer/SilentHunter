@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-
-namespace SilentHunter.Controllers.Compiler;
+﻿namespace SilentHunter.Controllers.Compiler;
 
 /// <summary>
 /// Represents controller compiler options.

@@ -1,7 +1,4 @@
-﻿using System.Collections.Generic;
-using System.ComponentModel;
-
-namespace SilentHunter.Controllers;
+﻿namespace SilentHunter.Controllers;
 
 /// <summary>
 /// Represents the state machine controller.

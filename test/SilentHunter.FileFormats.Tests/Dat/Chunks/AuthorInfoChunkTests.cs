@@ -1,7 +1,4 @@
-﻿using System;
-using System.IO;
-using System.Threading.Tasks;
-using SilentHunter.Testing.FluentAssertions;
+﻿using SilentHunter.Testing.FluentAssertions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 

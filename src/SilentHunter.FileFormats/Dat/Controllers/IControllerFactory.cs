@@ -1,5 +1,4 @@
-﻿using System;
-using SilentHunter.Controllers;
+﻿using SilentHunter.Controllers;
 
 namespace SilentHunter.FileFormats.Dat.Controllers;
 

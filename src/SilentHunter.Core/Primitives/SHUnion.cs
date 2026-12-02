@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter;
+﻿namespace SilentHunter;
 
 /// <summary>
 /// A union for either one of two types.

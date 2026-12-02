@@ -1,7 +1,4 @@
-﻿using System;
-using System.IO;
-using System.Numerics;
-using System.Threading.Tasks;
+﻿using System.Numerics;
 using SilentHunter.FileFormats.FluentAssertions;
 using SilentHunter.Testing.Extensions;
 using SilentHunter.Testing.FluentAssertions;

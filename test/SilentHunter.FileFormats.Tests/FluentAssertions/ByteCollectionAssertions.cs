@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using FluentAssertions.Collections;
+﻿using FluentAssertions.Collections;
 using FluentAssertions.Execution;
 using SilentHunter.FileFormats;
 

@@ -1,5 +1,4 @@
-﻿using System;
-using System.Runtime.ExceptionServices;
+﻿using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;

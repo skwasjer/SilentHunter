@@ -1,9 +1,4 @@
 ﻿#nullable enable
-using System;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-
 namespace SilentHunter.FileFormats.IO;
 
 internal static class StreamExtensions

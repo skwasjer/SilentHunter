@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.Controllers.Decoration;
+﻿namespace SilentHunter.Controllers.Decoration;
 
 /// <summary>
 /// Describes the filename that contains a string list, to be used for auto completion. Only supported for <see cref="string" /> fields.

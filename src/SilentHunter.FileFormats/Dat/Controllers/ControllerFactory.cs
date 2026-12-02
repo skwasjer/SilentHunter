@@ -1,6 +1,4 @@
-﻿using System;
-using System.Linq;
-using SilentHunter.Controllers;
+﻿using SilentHunter.Controllers;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Controllers;

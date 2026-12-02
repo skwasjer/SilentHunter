@@ -1,9 +1,4 @@
-﻿using System;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-
-namespace SilentHunter.Testing.IO;
+﻿namespace SilentHunter.Testing.IO;
 
 public sealed class OneByteAtATimeStream(byte[] buffer) : MemoryStream(buffer)
 {

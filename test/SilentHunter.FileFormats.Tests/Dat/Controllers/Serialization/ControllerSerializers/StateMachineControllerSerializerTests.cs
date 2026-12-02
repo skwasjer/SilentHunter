@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using SilentHunter.Controllers;
+﻿using SilentHunter.Controllers;
 using SilentHunter.Testing.Extensions;
 using SilentHunter.Testing.FluentAssertions;
 

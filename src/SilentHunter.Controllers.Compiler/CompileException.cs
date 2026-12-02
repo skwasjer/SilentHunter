@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.Controllers.Compiler;
+﻿namespace SilentHunter.Controllers.Compiler;
 
 /// <summary>
 /// Thrown when a compilation error occurs.

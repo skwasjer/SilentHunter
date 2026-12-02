@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-
-namespace SilentHunter.Controllers;
+﻿namespace SilentHunter.Controllers;
 
 /// <summary>
 /// Represents a list of compressed vectors.

@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-
-namespace SilentHunter.Testing.FluentAssertions;
+﻿namespace SilentHunter.Testing.FluentAssertions;
 
 public static class ByteCollectionAssertionsExtensions
 {

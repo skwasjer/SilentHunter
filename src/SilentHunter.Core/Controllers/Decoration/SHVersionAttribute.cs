@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.Controllers.Decoration;
+﻿namespace SilentHunter.Controllers.Decoration;
 
 /// <summary>
 /// Currently unused, but can be used to hint that the field it is applied to belongs to a specific version.

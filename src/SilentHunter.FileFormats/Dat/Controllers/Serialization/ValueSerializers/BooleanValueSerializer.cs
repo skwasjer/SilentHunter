@@ -1,7 +1,4 @@
-﻿using System;
-using System.IO;
-
-namespace SilentHunter.FileFormats.Dat.Controllers.Serialization;
+﻿namespace SilentHunter.FileFormats.Dat.Controllers.Serialization;
 
 /// <summary>
 /// Serializes and deserializes boolean values.

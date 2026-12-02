@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-namespace SilentHunter.FileFormats.Dat.Controllers.Serialization;
+﻿namespace SilentHunter.FileFormats.Dat.Controllers.Serialization;
 
 /// <summary>
 /// Describes a (de)serializer for controller fields.

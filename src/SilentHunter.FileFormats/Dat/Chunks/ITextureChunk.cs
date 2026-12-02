@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.FileFormats.Dat.Chunks;
+﻿namespace SilentHunter.FileFormats.Dat.Chunks;
 
 /// <summary>
 /// Represents a texture chunk in the Silent Hunter DAT file format.

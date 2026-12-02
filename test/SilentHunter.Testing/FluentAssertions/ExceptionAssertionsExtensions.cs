@@ -1,5 +1,4 @@
-﻿using System;
-using FluentAssertions.Execution;
+﻿using FluentAssertions.Execution;
 using FluentAssertions.Specialized;
 
 namespace SilentHunter.Testing.FluentAssertions;

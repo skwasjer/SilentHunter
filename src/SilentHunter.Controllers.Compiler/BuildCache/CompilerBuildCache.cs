@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Xml.Serialization;
+﻿using System.Xml.Serialization;
 
 namespace SilentHunter.Controllers.Compiler.BuildCache;
 // TODO: switch to DataContractSerializer so this does not have to be public.

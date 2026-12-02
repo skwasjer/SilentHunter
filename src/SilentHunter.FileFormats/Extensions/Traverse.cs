@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace SilentHunter.FileFormats.Extensions;
+﻿namespace SilentHunter.FileFormats.Extensions;
 
 internal static class Traverse
 {

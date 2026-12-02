@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.FileFormats.Dat.Controllers;
+﻿namespace SilentHunter.FileFormats.Dat.Controllers;
 
 /// <summary>
 /// Represents a factory to create Silent Hunter game controller objects.

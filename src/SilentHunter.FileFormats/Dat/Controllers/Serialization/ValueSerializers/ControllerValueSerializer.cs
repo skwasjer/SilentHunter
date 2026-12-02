@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-namespace SilentHunter.FileFormats.Dat.Controllers.Serialization;
+﻿namespace SilentHunter.FileFormats.Dat.Controllers.Serialization;
 
 /// <summary>
 /// Typed base class for serializing and deserializing values.

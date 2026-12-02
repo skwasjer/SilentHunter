@@ -1,6 +1,4 @@
-﻿using System;
-using System.Globalization;
-using System.IO;
+﻿using System.Globalization;
 using System.Reflection;
 using SilentHunter.Controllers;
 using SilentHunter.Testing.FluentAssertions;

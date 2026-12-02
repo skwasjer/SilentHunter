@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-
-namespace SilentHunter.FileFormats.Graphics;
+﻿namespace SilentHunter.FileFormats.Graphics;
 
 /// <summary>
 /// Provides a way to detect image format.

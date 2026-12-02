@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.FileFormats.Dat;
+﻿namespace SilentHunter.FileFormats.Dat;
 
 /// <summary>
 /// Material attributes.

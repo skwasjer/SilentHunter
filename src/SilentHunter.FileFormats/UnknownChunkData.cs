@@ -1,6 +1,4 @@
-﻿using System;
-using System.Diagnostics;
-using System.IO;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using SilentHunter.FileFormats.Dat.Chunks;
 using SilentHunter.FileFormats.Extensions;

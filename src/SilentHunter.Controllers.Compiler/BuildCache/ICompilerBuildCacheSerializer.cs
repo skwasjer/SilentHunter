@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-namespace SilentHunter.Controllers.Compiler.BuildCache;
+﻿namespace SilentHunter.Controllers.Compiler.BuildCache;
 
 internal interface ICompilerBuildCacheSerializer
 {

@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.Controllers.Decoration;
+﻿namespace SilentHunter.Controllers.Decoration;
 
 /// <summary>
 /// Special attribute used in conjunction with animation controllers, to indicate the animation type.

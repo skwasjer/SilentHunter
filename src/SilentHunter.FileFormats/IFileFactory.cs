@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.FileFormats;
+﻿namespace SilentHunter.FileFormats;
 
 /// <summary>
 /// A service to create new instances of <see cref="ISilentHunterFile" />.

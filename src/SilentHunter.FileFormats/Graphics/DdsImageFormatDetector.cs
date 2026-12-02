@@ -1,7 +1,4 @@
-﻿using System;
-using System.IO;
-
-namespace SilentHunter.FileFormats.Graphics;
+﻿namespace SilentHunter.FileFormats.Graphics;
 
 /// <summary>
 /// A DDS image format detector.

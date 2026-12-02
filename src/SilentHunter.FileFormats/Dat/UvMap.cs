@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-
-namespace SilentHunter.FileFormats.Dat;
+﻿namespace SilentHunter.FileFormats.Dat;
 
 /// <summary>
 /// Represents an UV map for a channel.

@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace SilentHunter.Controllers.Decoration;
+﻿namespace SilentHunter.Controllers.Decoration;
 
 /// <summary>
 /// Indicates that the field the attribute is applied to is a fixed length <see cref="string" />.

@@ -1,7 +1,4 @@
-﻿using System;
-using System.IO;
-using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using SilentHunter.FileFormats.Dat.Chunks;
 using SilentHunter.FileFormats.Fixtures;
 using SilentHunter.FileFormats.Graphics;

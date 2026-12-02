@@ -1,5 +1,4 @@
-﻿using System.IO;
-using System.Reflection;
+﻿using System.Reflection;
 using SilentHunter.Controllers;
 using SilentHunter.Controllers.Decoration;
 using SilentHunter.Testing.FluentAssertions;

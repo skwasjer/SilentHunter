@@ -1,5 +1,4 @@
-﻿using System.IO;
-using SilentHunter.Controllers;
+﻿using SilentHunter.Controllers;
 
 namespace SilentHunter.FileFormats.Dat.Controllers.Serialization;
 

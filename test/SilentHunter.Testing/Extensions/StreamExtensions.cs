@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-namespace SilentHunter.Testing.Extensions;
+﻿namespace SilentHunter.Testing.Extensions;
 
 public static class StreamExtensions
 {
