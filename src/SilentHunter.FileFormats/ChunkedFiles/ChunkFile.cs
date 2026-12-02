@@ -125,6 +125,9 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// <param name="filename">The filename to load chunks from.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ObjectDisposedException">Thrown when this object is disposed.</exception>
+    /// <remarks>
+    /// If loading is canceled or fails, this instance may be cleared or partially populated. Its state should be treated as undefined until a later successful load.
+    /// </remarks>
     public virtual async Task LoadAsync(string filename, CancellationToken cancellationToken = default)
     {
         if (IsDisposed)
@@ -143,6 +146,9 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// <param name="stream">The stream to load chunks from.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ObjectDisposedException">Thrown when this object is disposed.</exception>
+    /// <remarks>
+    /// If loading is canceled or fails, this instance may be cleared or partially populated. Its state should be treated as undefined until a later successful load.
+    /// </remarks>
     public abstract Task LoadAsync(Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -151,6 +157,9 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// <param name="filename">The filename to save chunks to.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ObjectDisposedException">Thrown when this object is disposed.</exception>
+    /// <remarks>
+    /// If saving is canceled or fails, the target file may contain partial output and is not rolled back.
+    /// </remarks>
     public virtual async Task SaveAsync(string filename, CancellationToken cancellationToken = default)
     {
         if (IsDisposed)
@@ -169,5 +178,8 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// <param name="stream">The stream to save chunks to.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ObjectDisposedException">Thrown when this object is disposed.</exception>
+    /// <remarks>
+    /// If saving is canceled or fails, the target stream may contain partial output. The stream is not rolled back and should not be treated as a valid file.
+    /// </remarks>
     public abstract Task SaveAsync(Stream stream, CancellationToken cancellationToken = default);
 }

@@ -13,6 +13,9 @@ public interface ISilentHunterFile
     /// <exception cref="IOException">Thrown when an IO error occurs.</exception>
     /// <exception cref="SilentHunterParserException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
+    /// <remarks>
+    /// If loading is canceled or fails, this instance may be cleared or partially populated. Its state should be treated as undefined until a later successful load.
+    /// </remarks>
     public Task LoadAsync(Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -23,6 +26,9 @@ public interface ISilentHunterFile
     /// <exception cref="IOException">Thrown when an IO error occurs.</exception>
     /// <exception cref="SilentHunterParserException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
+    /// <remarks>
+    /// If saving is canceled or fails, the target stream may contain partial output. The stream is not rolled back and should not be treated as a valid file.
+    /// </remarks>
     public Task SaveAsync(Stream stream, CancellationToken cancellationToken = default);
 }
 
