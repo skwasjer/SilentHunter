@@ -1,38 +1,28 @@
-﻿using System.Xml.Serialization;
-
-namespace SilentHunter.Controllers.Compiler.BuildCache;
-// TODO: switch to DataContractSerializer so this does not have to be public.
+﻿namespace SilentHunter.Controllers.Compiler.BuildCache;
 
 /// <summary>
 /// The compiler build cache file format.
 /// </summary>
-[XmlRoot("cache")]
 internal class CompilerBuildCache
 {
     /// <summary>
     /// Gets or sets the compiler version.
     /// </summary>
-    [XmlAttribute("appver")]
     public string Version { get; set; }
 
     /// <summary>
     /// Gets or sets the last used build configuration.
     /// </summary>
-    [XmlAttribute("build")]
     public string BuildConfiguration { get; set; }
 
     /// <summary>
     /// Gets or sets the dependencies.
     /// </summary>
-    [XmlArray("dependencies")]
-    [XmlArrayItem("dependency")]
     public HashSet<CacheFileReference> Dependencies { get; set; }
 
     /// <summary>
     /// Gets or sets the source files.
     /// </summary>
-    [XmlArray("files")]
-    [XmlArrayItem("file")]
     public HashSet<CacheFileReference> SourceFiles { get; set; }
 
     /// <summary>
