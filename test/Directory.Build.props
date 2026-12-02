@@ -1,0 +1,19 @@
+<Project>
+
+  <!-- Import parent configuration FIRST -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+
+    <IsTestProject>false</IsTestProject>
+    <IsTestProject Condition="$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('Tests'))">true</IsTestProject>
+  </PropertyGroup>
+
+  <!-- Must be early enough for SDK evaluation -->
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+</Project>
