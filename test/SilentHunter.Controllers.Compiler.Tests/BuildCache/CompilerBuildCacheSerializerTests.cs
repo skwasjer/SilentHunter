@@ -7,7 +7,7 @@ namespace SilentHunter.Controllers.Compiler.BuildCache;
 
 public class CompilerBuildCacheSerializerTests
 {
-    private const string NewtonsoftJsonFixture = """
+    private const string LegacyJsonFixture = """
         {
           "version": "1.2.3",
           "buildConfiguration": "debug",
@@ -38,7 +38,7 @@ public class CompilerBuildCacheSerializerTests
     [Fact]
     public void Deserialize_should_read_legacy_cache_fixture()
     {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(NewtonsoftJsonFixture));
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(LegacyJsonFixture));
 
         // Act
         CompilerBuildCache cache = new SystemTextJsonCompilerBuildCacheSerializer().Deserialize(stream);
@@ -68,36 +68,16 @@ public class CompilerBuildCacheSerializerTests
     }
 
     [Fact]
-    public void Newtonsoft_serializer_output_should_match_legacy_fixture_semantically()
-    {
-        CompilerBuildCache expected = CreateCache();
-        var systemTextJsonSerializer = new SystemTextJsonCompilerBuildCacheSerializer();
-        string legacyJson = Serialize(new CompilerBuildCacheJsonSerializer(), expected);
-
-        // Act
-        CompilerBuildCache cacheFromOutput = Deserialize(systemTextJsonSerializer, legacyJson);
-        CompilerBuildCache cacheFromFixture = Deserialize(systemTextJsonSerializer, NewtonsoftJsonFixture);
-
-        // Assert
-        cacheFromOutput.Should().BeEquivalentTo(expected);
-        cacheFromFixture.Should().BeEquivalentTo(expected);
-    }
-
-    [Fact]
-    public void Deserialize_should_read_mixed_line_endings_with_both_serializers()
+    public void Deserialize_should_read_mixed_line_endings()
     {
         string mixedLineEndingJson = CreateMixedLineEndingJson();
         CompilerBuildCache expected = CreateCache();
 
         // Act
-        CompilerBuildCache newtonsoftCache = Deserialize(new CompilerBuildCacheJsonSerializer(), mixedLineEndingJson);
-        CompilerBuildCache systemTextJsonCache = Deserialize(
-            new SystemTextJsonCompilerBuildCacheSerializer(),
-            mixedLineEndingJson);
+        CompilerBuildCache cache = Deserialize(new SystemTextJsonCompilerBuildCacheSerializer(), mixedLineEndingJson);
 
         // Assert
-        newtonsoftCache.Should().BeEquivalentTo(expected);
-        systemTextJsonCache.Should().BeEquivalentTo(newtonsoftCache);
+        cache.Should().BeEquivalentTo(expected);
     }
 
     [Fact]
@@ -204,7 +184,7 @@ public class CompilerBuildCacheSerializerTests
 
     private static string CreateMixedLineEndingJson()
     {
-        string normalizedJson = NewtonsoftJsonFixture.Replace("\r\n", "\n").Replace('\r', '\n');
+        string normalizedJson = LegacyJsonFixture.Replace("\r\n", "\n").Replace('\r', '\n');
         string crlfJson = normalizedJson.Replace("\n", "\r\n");
         return crlfJson.Replace(
             "\r\n  \"buildConfiguration\"",
