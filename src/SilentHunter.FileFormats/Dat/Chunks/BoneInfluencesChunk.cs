@@ -1,5 +1,4 @@
 ﻿using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -68,36 +67,42 @@ public sealed class BoneInfluencesChunk : DatChunk
     public List<BoneInfluence> WeightsAndIndices { get; }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        Id = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false); // Read an id as an uint.
-        ParentId = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false); // Read an id as an uint.
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        Id = reader.ReadUInt32(); // Read an id as an uint.
+        ParentId = reader.ReadUInt32(); // Read an id as an uint.
 
         WeightsAndIndices.Clear();
 
-        int count = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        int count = reader.ReadInt32();
         for (int i = 0; i < count; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            WeightsAndIndices.Add(await reader.ReadStructAsync<BoneInfluence>(cancellationToken).ConfigureAwait(false));
+            WeightsAndIndices.Add(reader.ReadStruct<BoneInfluence>());
         }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await writer.WriteUInt32Async((uint)Id, cancellationToken).ConfigureAwait(false);
-        await writer.WriteUInt32Async((uint)ParentId, cancellationToken).ConfigureAwait(false);
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        await writer.WriteInt32Async(WeightsAndIndices.Count, cancellationToken).ConfigureAwait(false);
+        writer.Write((uint)Id);
+        writer.Write((uint)ParentId);
+
+        writer.Write(WeightsAndIndices.Count);
         foreach (BoneInfluence wi in WeightsAndIndices)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await writer.WriteStructAsync(wi, cancellationToken).ConfigureAwait(false);
+            writer.WriteStruct(wi);
         }
+
+        return Task.CompletedTask;
     }
 }

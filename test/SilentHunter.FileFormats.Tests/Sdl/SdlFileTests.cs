@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text;
 using FluentAssertions.Specialized;
 using SilentHunter.Testing.Extensions;
@@ -142,9 +143,10 @@ public class SdlFileTests
     }
 
     [Fact]
-    public async Task LoadAsync_should_cancel_during_async_read_without_wrapping_cancellation()
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task LoadAsync_should_cancel_during_synchronous_read_without_wrapping_cancellation()
     {
-        using var fixture = GetRequiredResourceStream(typeof(SdlFileTests).Assembly, typeof(SdlFileTests), "SdlWithOneItem.sdl");
+        using Stream fixture = GetRequiredResourceStream(typeof(SdlFileTests).Assembly, typeof(SdlFileTests), "SdlWithOneItem.sdl");
         using var cancellationTokenSource = new CancellationTokenSource();
         using var stream = new CancellationAfterFirstIoStream(fixture.ToArray(), cancellationTokenSource);
 
@@ -156,6 +158,22 @@ public class SdlFileTests
     }
 
     [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task LoadAsync_should_cancel_when_the_last_item_read_completes()
+    {
+        using Stream fixture = GetRequiredResourceStream(typeof(SdlFileTests).Assembly, typeof(SdlFileTests), "SdlWithOneItem.sdl");
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAtStreamEndStream(fixture.ToArray(), cancellationTokenSource);
+
+        // Act
+        Func<Task> action = () => _sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
     public async Task LoadAsync_should_honor_pre_cancelled_token_without_clearing_items()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
@@ -174,10 +192,11 @@ public class SdlFileTests
     }
 
     [Fact]
-    public async Task SaveAsync_should_cancel_during_async_write_without_wrapping_cancellation()
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task SaveAsync_should_cancel_during_synchronous_write_without_wrapping_cancellation()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
-        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource);
+        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource, cancelOnSynchronousIo: true);
         _sut.Add(new SoundInfo { Name = "Ship.Cargo", WaveName = "sample.wav" });
 
         // Act
@@ -188,6 +207,7 @@ public class SdlFileTests
     }
 
     [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
     public async Task SaveAsync_should_honor_pre_cancelled_token_without_writing()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
@@ -204,9 +224,21 @@ public class SdlFileTests
     }
 
     [Fact]
+    public async Task SaveAsync_should_not_flush_caller_stream_when_no_items_are_present()
+    {
+        using var stream = new FlushCountingStream();
+
+        // Act
+        await _sut.SaveAsync(stream, TestContext.Current.CancellationToken);
+
+        // Assert
+        stream.AsynchronousFlushCallCount.Should().Be(0);
+    }
+
+    [Fact]
     public async Task SaveAsync_should_preserve_fixture_bytes_after_cancellable_round_trip()
     {
-        using var fixture = GetRequiredResourceStream(typeof(SdlFileTests).Assembly, typeof(SdlFileTests), "SdlWithOneItem.sdl");
+        using Stream fixture = GetRequiredResourceStream(typeof(SdlFileTests).Assembly, typeof(SdlFileTests), "SdlWithOneItem.sdl");
         byte[] expectedBytes = fixture.ToArray();
         fixture.Position = 0;
         await _sut.LoadAsync(fixture, TestContext.Current.CancellationToken);

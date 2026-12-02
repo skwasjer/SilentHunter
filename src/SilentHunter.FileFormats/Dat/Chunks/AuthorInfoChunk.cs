@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -40,42 +39,50 @@ public sealed class AuthorInfoChunk : DatChunk
     public string Description { get; set; }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        Unknown = await ReadUnknownDataAsync(reader, (r, ct) => r.ReadInt64Async(ct), "No idea", cancellationToken).ConfigureAwait(false);
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
-        Author = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+        Unknown = ReadUnknownData(reader, r => r.ReadInt64(), "No idea");
+
+        Author = reader.ReadNullTerminatedString();
         Description = stream.Position < stream.Length
-            ? await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false)
+            ? reader.ReadNullTerminatedString()
             : null;
 
         if (stream.Position == stream.Length)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         // S3D adds a signature. Ignore.
-        string s3dSignature = (await reader.ReadStringAsync((int)(stream.Length - stream.Position - 1), cancellationToken).ConfigureAwait(false))?.TrimEnd(" \0".ToCharArray());
+        string s3dSignature = reader.ReadString((int)(stream.Length - stream.Position - 1))?.TrimEnd(" \0".ToCharArray());
         Debug.WriteLine(s3dSignature);
         if (stream.Length > stream.Position)
         {
             stream.Position = stream.Length;
         }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await writer.WriteStructAsync(Unknown, cancellationToken).ConfigureAwait(false);
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        await writer.WriteNullTerminatedStringAsync(Author, cancellationToken).ConfigureAwait(false);
+        writer.WriteStruct(Unknown);
+
+        writer.WriteNullTerminatedString(Author);
         if (Description is not null)
         {
-            await writer.WriteNullTerminatedStringAsync(Description, cancellationToken).ConfigureAwait(false);
+            writer.WriteNullTerminatedString(Description);
         }
+
+        return Task.CompletedTask;
     }
 }

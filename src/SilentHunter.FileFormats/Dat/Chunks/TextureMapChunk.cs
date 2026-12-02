@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -89,15 +88,17 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
     }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen:true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
         // Read id and parent id.
-        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
-        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        Id = reader.ReadUInt64();
+        ParentId = reader.ReadUInt64();
 
-        string name = (await reader.ReadStringAsync(TextureMapNameLength, cancellationToken).ConfigureAwait(false)).TrimEnd('\0');
+        string name = reader.ReadString(TextureMapNameLength).TrimEnd('\0');
 
         switch (name)
         {
@@ -117,17 +118,17 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
                 break;
         }
 
-        MapChannel = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        MapChannel = reader.ReadInt32();
 
-        Attributes = await reader.ReadStructAsync<MaterialAttributes>(cancellationToken).ConfigureAwait(false);
+        Attributes = reader.ReadStruct<MaterialAttributes>();
 
-        TgaTextureSize = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
-        _creationTimeSinceEpoch = await reader.ReadInt64Async(cancellationToken).ConfigureAwait(false);
+        TgaTextureSize = reader.ReadInt32();
+        _creationTimeSinceEpoch = reader.ReadInt64();
 
         // The rest of the stream holds the texture name + terminating zero.
         if (stream.Length > stream.Position)
         {
-            Texture = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+            Texture = reader.ReadNullTerminatedString();
         }
 
         // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
@@ -135,16 +136,20 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
         {
             stream.Position = stream.Length;
         }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
         // Write id and parent id.
-        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
-        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+        writer.Write(Id);
+        writer.Write(ParentId);
 
         string mapTypeStr;
         switch (MapType)
@@ -162,15 +167,17 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
                 throw new InvalidOperationException($"Unexpected map type {MapType}.");
         }
 
-        await writer.WriteStringAsync(mapTypeStr, TextureMapNameLength, cancellationToken: cancellationToken).ConfigureAwait(false);
+        writer.Write(mapTypeStr, TextureMapNameLength);
 
-        await writer.WriteInt32Async(MapChannel, cancellationToken).ConfigureAwait(false);
+        writer.Write(MapChannel);
 
-        await writer.WriteStructAsync(Attributes, cancellationToken).ConfigureAwait(false);
+        writer.WriteStruct(Attributes);
 
-        await writer.WriteInt32Async(TgaTextureSize, cancellationToken).ConfigureAwait(false);
-        await writer.WriteInt64Async(_creationTimeSinceEpoch, cancellationToken).ConfigureAwait(false);
+        writer.Write(TgaTextureSize);
+        writer.Write(_creationTimeSinceEpoch);
 
-        await writer.WriteNullTerminatedStringAsync(Texture, cancellationToken).ConfigureAwait(false);
+        writer.WriteNullTerminatedString(Texture);
+
+        return Task.CompletedTask;
     }
 }

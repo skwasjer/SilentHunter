@@ -1,5 +1,4 @@
 ﻿using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
 #if DEBUG
@@ -67,43 +66,50 @@ public sealed class Animation1Chunk : DatChunk
     public override bool SupportsParentId { get => true; }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        Id = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false);
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        Id = reader.ReadUInt32();
         // Read the parent id.
-        ParentId = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false);
+        ParentId = reader.ReadUInt32();
 
         // The rest of the stream holds the name + terminating zero.
         if (stream.Length > stream.Position)
         {
-            Name = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+            Name = reader.ReadNullTerminatedString();
         }
 
         // Make sure we are at end of stream.
         //if (stream.Length > stream.Position)
         //	stream.Position = stream.Length;
         //Debug.WriteLine(_texture);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
         // Write the parent id.
-        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+        writer.Write(ParentId);
 
         // Write name + terminating zero.
         if (!string.IsNullOrEmpty(Name))
         {
-            await writer.WriteNullTerminatedStringAsync(Name, cancellationToken).ConfigureAwait(false);
+            writer.WriteNullTerminatedString(Name);
         }
         else
         {
-            await writer.WriteByteAsync(byte.MinValue, cancellationToken).ConfigureAwait(false);
+            writer.Write(byte.MinValue);
         }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />

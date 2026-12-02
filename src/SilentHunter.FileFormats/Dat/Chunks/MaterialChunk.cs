@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -152,42 +151,44 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
     }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Base material is 36 bytes.
         bool isExtendedMaterial = stream.Length >= 36;
 
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
         // Read the id.
-        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        Id = reader.ReadUInt64();
 
         // ReSharper disable once JoinDeclarationAndInitializer
         Color clr;
 
         // Diffuse color and opacity.
-        clr = await reader.ReadStructAsync<Color>(cancellationToken).ConfigureAwait(false);
+        clr = reader.ReadStruct<Color>();
         Diffuse = Color.FromArgb(byte.MaxValue, clr);
         Opacity = clr.A; // Opacity is in alpha component
 
         // Specular color and mode.
-        clr = await reader.ReadStructAsync<Color>(cancellationToken).ConfigureAwait(false);
+        clr = reader.ReadStruct<Color>();
         Specular = Color.FromArgb(byte.MaxValue, clr);
         SpecularMode = (SpecularMode)clr.A; // Mode is in alpha component.
 
         // Other material properties.
-        SpecularStrength = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
-        Glossiness = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
-        Emission = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+        SpecularStrength = reader.ReadByte();
+        Glossiness = reader.ReadByte();
+        Emission = reader.ReadByte();
 
-        byte always0 = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+        byte always0 = reader.ReadByte();
         Debug.Assert(always0 == byte.MinValue, "Material always0, excepted 0.");
 
         // External texture resource.
-        Attributes = (MaterialAttributes)await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        Attributes = (MaterialAttributes)reader.ReadInt32();
 
         // A texture size indicates if the referenced texture is internal. If 0, then it's an external texture.
-        TgaTextureSize = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        TgaTextureSize = reader.ReadInt32();
 
         // When reading, assume no date.
         _creationTimeSinceEpoch = 0;
@@ -202,11 +203,11 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
 
             if (isExtendedMaterial)
             {
-                _creationTimeSinceEpoch = await reader.ReadInt64Async(cancellationToken).ConfigureAwait(false);
+                _creationTimeSinceEpoch = reader.ReadInt64();
                 // The rest of the stream holds the name + terminating zero.
                 if (stream.Length > stream.Position)
                 {
-                    Texture = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+                    Texture = reader.ReadNullTerminatedString();
                 }
             }
             else
@@ -221,31 +222,35 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
         {
             stream.Position = stream.Length;
         }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        await writer.WriteByteAsync(Opacity, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Diffuse.B, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Diffuse.G, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Diffuse.R, cancellationToken).ConfigureAwait(false);
+        writer.Write(Id);
 
-        await writer.WriteByteAsync((byte)SpecularMode, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Specular.B, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Specular.G, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Specular.R, cancellationToken).ConfigureAwait(false);
+        writer.Write(Opacity);
+        writer.Write(Diffuse.B);
+        writer.Write(Diffuse.G);
+        writer.Write(Diffuse.R);
 
-        await writer.WriteByteAsync(SpecularStrength, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Glossiness, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Emission, cancellationToken).ConfigureAwait(false);
+        writer.Write((byte)SpecularMode);
+        writer.Write(Specular.B);
+        writer.Write(Specular.G);
+        writer.Write(Specular.R);
 
-        await writer.WriteByteAsync(byte.MinValue, cancellationToken).ConfigureAwait(false);
-        await writer.WriteInt32Async((int)Attributes, cancellationToken).ConfigureAwait(false);
+        writer.Write(SpecularStrength);
+        writer.Write(Glossiness);
+        writer.Write(Emission);
+
+        writer.Write(byte.MinValue);
+        writer.Write((int)Attributes);
 
         if (HasTextureReference)
         {
@@ -265,17 +270,19 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
                                     if (_tgaTextureSize == -1)
                                         _tgaTextureSize = 0;
                                 }*/
-            await writer.WriteInt32Async(TgaTextureSize, cancellationToken).ConfigureAwait(false);
-            await writer.WriteInt64Async(_creationTimeSinceEpoch, cancellationToken).ConfigureAwait(false);
+            writer.Write(TgaTextureSize);
+            writer.Write(_creationTimeSinceEpoch);
             if (!string.IsNullOrEmpty(Texture))
             {
-                await writer.WriteNullTerminatedStringAsync(Texture, cancellationToken).ConfigureAwait(false);
+                writer.WriteNullTerminatedString(Texture);
             }
         }
         else
         {
-            await writer.WriteInt32Async(0, cancellationToken).ConfigureAwait(false); // Texture size is 0.
+            writer.Write(0); // Texture size is 0.
         }
+
+        return Task.CompletedTask;
     }
 
     private static MaterialAttributes SetOrUnset(MaterialAttributes flags, MaterialAttributes bit, bool condition)

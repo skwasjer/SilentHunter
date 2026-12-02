@@ -79,6 +79,48 @@ public class ModelChunkTests
         ms.Should().BeEof();
     }
 
+    [Fact]
+    public async Task DeserializeAsync_should_defer_cancellation_requested_during_parsing_until_return()
+    {
+        ModelChunk modelChunk = GetPopulatedModelChunk();
+        modelChunk.Vertices = Enumerable.Range(0, 128).Select(i => new Vector3(i, i + 1, i + 2)).ToArray();
+        modelChunk.VertexIndices = [0, 1, 2];
+        modelChunk.TextureIndices = [new UvMap(1, [0, 0, 0])];
+        modelChunk.MaterialIndices = [0];
+        modelChunk.TextureCoordinates = Array.Empty<Vector2>();
+        modelChunk.Normals = Array.Empty<Vector3>();
+
+        using var payloadStream = new MemoryStream();
+        await modelChunk.SerializeAsync(payloadStream, false, TestContext.Current.CancellationToken);
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationOnReadMemoryStream(payloadStream.ToArray(), cancellationTokenSource, 14);
+        var deserializedChunk = new ModelChunk();
+
+        // Act
+        Func<Task> act = () => deserializedChunk.DeserializeAsync(stream, false, cancellationTokenSource.Token);
+
+        // Assert
+        await act.Should().NotThrowAsync();
+        cancellationTokenSource.IsCancellationRequested.Should().BeTrue();
+        stream.Position.Should().Be(stream.Length);
+    }
+
+    [Fact]
+    public async Task DeserializeAsync_should_observe_cancellation_at_entry()
+    {
+        using var stream = new MemoryStream(new byte[32]);
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+        var modelChunk = new ModelChunk();
+
+        // Act
+        Func<Task> act = () => modelChunk.DeserializeAsync(stream, false, cancellationTokenSource.Token);
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        stream.Position.Should().Be(0);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -139,5 +181,37 @@ public class ModelChunkTests
             VertexIndices = [1, 4, 3, 1, 2, 4, 2, 5, 4, 2, 0, 5, 6, 2, 1, 6, 7, 2, 7, 0, 2, 7, 8, 0, 9, 1, 3, 10, 1, 9, 5, 10, 9, 0, 10, 5, 10, 6, 1, 11, 6, 10, 0, 11, 10, 8, 11, 0],
             Vertices = [new Vector3(0f, -0.5589384f, -0.1626943f), new Vector3(0f, -0.5595705f, 0.1622064f), new Vector3(-0.1624507f, -0.5592543f, -0.0002439159f), new Vector3(0f, 0.0001958847f, 0.1622064f), new Vector3(-0.1624507f, 0.0005121231f, -0.0002439159f), new Vector3(0f, 0.0008279801f, -0.1626943f), new Vector3(0f, -1.261157f, 0.1622065f), new Vector3(-0.1624507f, -1.260841f, -0.0002439159f), new Vector3(0f, -1.260525f, -0.1626943f), new Vector3(0.1624507f, 0.0005121231f, -0.0002439159f), new Vector3(0.1624507f, -0.5592543f, -0.0002439159f), new Vector3(0.1624507f, -1.260841f, -0.0002439159f)]
         };
+    }
+
+    private sealed class CancellationOnReadMemoryStream(byte[] buffer, CancellationTokenSource cancellationTokenSource, long cancelAtPosition) : MemoryStream(buffer)
+    {
+        private bool _isCanceled;
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int bytesRead = base.Read(buffer, offset, count);
+            CancelIfAtPosition();
+            return bytesRead;
+        }
+
+#if NET8_0_OR_GREATER
+        public override int Read(Span<byte> buffer)
+        {
+            int bytesRead = base.Read(buffer);
+            CancelIfAtPosition();
+            return bytesRead;
+        }
+#endif
+
+        private void CancelIfAtPosition()
+        {
+            if (_isCanceled || Position < cancelAtPosition)
+            {
+                return;
+            }
+
+            _isCanceled = true;
+            cancellationTokenSource.Cancel();
+        }
     }
 }

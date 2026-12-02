@@ -116,7 +116,7 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
     /// </summary>
     public float Delay { get; set; }
 
-    async Task IRawSerializable.DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    Task IRawSerializable.DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         if (stream == null)
         {
@@ -125,17 +125,17 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
-        ushort size = await reader.ReadUInt16Async(cancellationToken).ConfigureAwait(false);
-        uint subSize = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false);
+        ushort size = reader.ReadUInt16();
+        uint subSize = reader.ReadUInt32();
         if (size != subSize + 4)
         {
             throw new SilentHunterParserException("The file appears invalid. Unexpected size specifier encountered.");
         }
 
         long currentPos = reader.BaseStream.Position;
-        string soundInfoHeader = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+        string soundInfoHeader = reader.ReadNullTerminatedString();
         if (soundInfoHeader != nameof(SoundInfo))
         {
             throw new SilentHunterParserException("The file appears invalid. Unexpected item header encountered.");
@@ -144,7 +144,7 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
         foreach (PropertyInfo propertyInfo in PropertyInfoCache)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            object value = await DeserializePropertyAsync(reader, propertyInfo.Name, propertyInfo.PropertyType, cancellationToken).ConfigureAwait(false);
+            object value = DeserializeProperty(reader, propertyInfo.Name, propertyInfo.PropertyType);
             propertyInfo.SetValue(this, value);
         }
 
@@ -152,9 +152,11 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
         {
             throw new SilentHunterParserException("The file appears invalid. Unexpected item length.");
         }
+
+        return Task.CompletedTask;
     }
 
-    async Task IRawSerializable.SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    Task IRawSerializable.SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         if (stream == null)
         {
@@ -163,42 +165,44 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
         long currentPos = writer.BaseStream.Position;
         writer.BaseStream.Position += 6;
 
-        await writer.WriteNullTerminatedStringAsync(nameof(SoundInfo), cancellationToken).ConfigureAwait(false);
+        writer.WriteNullTerminatedString(nameof(SoundInfo));
         foreach (PropertyInfo propertyInfo in PropertyInfoCache)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await SerializePropertyAsync(writer, propertyInfo.Name, propertyInfo.GetValue(this), cancellationToken).ConfigureAwait(false);
+            SerializeProperty(writer, propertyInfo.Name, propertyInfo.GetValue(this));
         }
 
         long endPos = writer.BaseStream.Position;
         writer.BaseStream.Position = currentPos;
-        await writer.WriteUInt16Async((ushort)(endPos - currentPos - 2), cancellationToken).ConfigureAwait(false);
-        await writer.WriteUInt32Async((uint)(endPos - currentPos - 6), cancellationToken).ConfigureAwait(false);
+        writer.Write((ushort)(endPos - currentPos - 2));
+        writer.Write((uint)(endPos - currentPos - 6));
         writer.BaseStream.Position = endPos;
+
+        return Task.CompletedTask;
     }
 
-    private static async Task<object> DeserializePropertyAsync(AsyncBinaryReader reader, string propertyName, Type propertyType, CancellationToken cancellationToken)
+    private static object DeserializeProperty(BinaryReader reader, string propertyName, Type propertyType)
     {
-        uint size = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false);
+        uint size = reader.ReadUInt32();
         long currentPos = reader.BaseStream.Position;
-        string name = await reader.ReadStringAsync(propertyName.Length, cancellationToken).ConfigureAwait(false);
+        string name = reader.ReadString(propertyName.Length);
         if (propertyName != name)
         {
             throw new SilentHunterParserException($"The file appears invalid. Expected property '{propertyName}' but encountered '{name}'.");
         }
 
         // Skip past the terminating null.
-        await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+        reader.ReadByte();
 
         // Read value.
         object value = propertyType == typeof(string)
-            ? await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false)
-            : await reader.ReadStructAsync(propertyType, cancellationToken).ConfigureAwait(false);
+            ? reader.ReadNullTerminatedString()
+            : reader.ReadStruct(propertyType);
 
         if (reader.BaseStream.Position != currentPos + size)
         {
@@ -214,31 +218,30 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
     /// <param name="writer">The writer.</param>
     /// <param name="propertyName">The name of the property.</param>
     /// <param name="value">The property value.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    private static async Task SerializePropertyAsync(AsyncBinaryWriter writer, string propertyName, object value, CancellationToken cancellationToken)
+    private static void SerializeProperty(BinaryWriter writer, string propertyName, object value)
     {
         long currentPos = writer.BaseStream.Position;
 
         // Write size descriptor. We don't know final size yet.
-        await writer.WriteInt32Async(0, cancellationToken).ConfigureAwait(false);
+        writer.Write(0);
 
         // Write name.
-        await writer.WriteNullTerminatedStringAsync(propertyName, cancellationToken).ConfigureAwait(false);
+        writer.WriteNullTerminatedString(propertyName);
 
         // Write value.
         if (value is string str)
         {
-            await writer.WriteNullTerminatedStringAsync(str, cancellationToken).ConfigureAwait(false);
+            writer.WriteNullTerminatedString(str);
         }
         else
         {
-            await writer.WriteStructAsync(value, cancellationToken).ConfigureAwait(false);
+            writer.WriteStruct(value);
         }
 
         // Overwrite size descriptor with total size.
         long endPos = writer.BaseStream.Position;
         writer.BaseStream.Position = currentPos;
-        await writer.WriteInt32Async((int)(endPos - currentPos - 4), cancellationToken).ConfigureAwait(false);
+        writer.Write((int)(endPos - currentPos - 4));
         writer.BaseStream.Position = endPos;
     }
 

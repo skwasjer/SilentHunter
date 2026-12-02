@@ -36,6 +36,7 @@ public class StreamExtensionsTests
         stream.Position.Should().Be(0);
     }
 
+
     [Fact]
     public async Task ReadExactlyAsync_should_throw_when_cancelled_during_stream_read()
     {

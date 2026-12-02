@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -33,17 +32,19 @@ public sealed class LabelChunk : DatChunk
     }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
         // Read the parent id.
-        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        ParentId = reader.ReadUInt64();
 
         // The rest of the stream holds the name + terminating zero.
         if (stream.Length > stream.Position)
         {
-            Text = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+            Text = reader.ReadNullTerminatedString();
         }
 
         // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
@@ -52,17 +53,22 @@ public sealed class LabelChunk : DatChunk
             stream.Position = stream.Length;
         }
 
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
         // Write the parent id.
-        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+        writer.Write(ParentId);
 
         // Write name + terminating zero.
-        await writer.WriteNullTerminatedStringAsync(Text, cancellationToken).ConfigureAwait(false);
+        writer.WriteNullTerminatedString(Text);
+
+        return Task.CompletedTask;
     }
 }

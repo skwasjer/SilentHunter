@@ -85,9 +85,10 @@ public sealed class ControllerDataChunk : DatChunk
     }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         lock (_lockObject)
         {
             _parsedController = null;
@@ -96,12 +97,12 @@ public sealed class ControllerDataChunk : DatChunk
 
         var regionStream = stream as RegionStream;
 
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
         // Read parent id.
-        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        ParentId = reader.ReadUInt64();
 
-        ulong alwaysZero = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        ulong alwaysZero = reader.ReadUInt64();
         Debug.Assert(alwaysZero == 0, "Expected 0.");
 
         // Cache position.
@@ -115,31 +116,38 @@ public sealed class ControllerDataChunk : DatChunk
             throw new InvalidDataException("The controller payload is too large to cache in memory.");
         }
 
-        _unparsedControllerData = await reader.ReadBytesAsync((int)remaining, cancellationToken).ConfigureAwait(false);
+        _unparsedControllerData = reader.ReadBytes((int)remaining);
+        if (_unparsedControllerData.Length != remaining)
+        {
+            throw new EndOfStreamException("Unable to read the complete controller payload.");
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+
+        writer.Write(ParentId);
 
         // Always zero.
-        await writer.WriteUInt64Async(0, cancellationToken).ConfigureAwait(false);
+        writer.Write(0UL);
 
         // The controller has not been parsed yet, so we can simply write the unparsed data.
         if (_unparsedControllerData is not null && _parsedController is null)
         {
-            await writer.WriteBytesAsync(_unparsedControllerData, cancellationToken).ConfigureAwait(false);
+            writer.Write(_unparsedControllerData);
         }
         else if (_parsedController is not null)
         {
-            cancellationToken.ThrowIfCancellationRequested();
             _controllerWriter.Write(stream, _parsedController);
-            cancellationToken.ThrowIfCancellationRequested();
         }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>

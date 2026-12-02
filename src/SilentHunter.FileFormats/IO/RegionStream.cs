@@ -202,11 +202,13 @@ public class RegionStream : Stream
 
         cancellationToken.ThrowIfCancellationRequested();
 
+        // We are at end of stream?
         if (Position >= Length)
         {
             return Task.FromResult(0);
         }
 
+        // If requested bytes exceeds this stream, reduce number of bytes to read from base stream.
         if (Position + count > Length)
         {
             count = (int)(Length - Position);

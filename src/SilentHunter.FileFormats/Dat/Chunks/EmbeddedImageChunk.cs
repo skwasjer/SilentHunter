@@ -72,6 +72,7 @@ public sealed class EmbeddedImageChunk : DatChunk
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+
         Stream localStream = imageData;
         try
         {
@@ -154,6 +155,8 @@ public sealed class EmbeddedImageChunk : DatChunk
     /// <inheritdoc />
     protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         using Stream imageData = await ReadAsStreamAsync().ConfigureAwait(false);
         await imageData.CopyToAsync(stream, 81920, cancellationToken).ConfigureAwait(false);
     }

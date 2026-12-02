@@ -93,9 +93,16 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     /// <param name="cancellationToken">The cancellation token.</param>
     protected virtual Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         _size = stream.Length - stream.Position;
         byte[] buffer = Bytes = new byte[_size];
-        return stream.ReadExactlyAsync(buffer, buffer.Length, cancellationToken).AsTask();
+        if (_size == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return stream.ReadExactlyAsync(buffer, (int)_size, cancellationToken).AsTask();
     }
 
     /// <summary>
@@ -105,6 +112,8 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     /// <param name="cancellationToken">The cancellation token.</param>
     protected virtual Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (Bytes is null || Bytes.Length == 0)
         {
             return Task.CompletedTask;

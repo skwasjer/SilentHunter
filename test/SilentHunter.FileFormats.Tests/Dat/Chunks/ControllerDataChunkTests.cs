@@ -259,39 +259,43 @@ public class ControllerDataChunkTests
     }
 
     [Fact]
-    public async Task DeserializeAsync_should_cancel_before_reading_cached_controller_bytes()
+    public async Task DeserializeAsync_should_defer_cancellation_requested_during_parsing_until_return()
     {
         byte[] rawData = [0x7b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x6c];
         using var cancellationTokenSource = new CancellationTokenSource();
-        using var stream = new CancellationAfterFirstIoStream(rawData, cancellationTokenSource, 2);
+        using var stream = new CancellationAfterFirstIoStream(rawData, cancellationTokenSource);
 
         // Act
         Func<Task> action = () => _sut.DeserializeAsync(stream, false, cancellationTokenSource.Token);
 
         // Assert
-        await action.Should().ThrowAsync<OperationCanceledException>();
+        await action.Should().NotThrowAsync();
+        cancellationTokenSource.IsCancellationRequested.Should().BeTrue();
+        stream.Position.Should().Be(stream.Length);
         _controllerReaderMock.DidNotReceive().Read(Arg.Any<Stream>(), Arg.Any<string>());
     }
 
     [Fact]
-    public async Task SerializeAsync_should_cancel_during_cached_controller_byte_write()
+    public async Task SerializeAsync_should_defer_cancellation_requested_during_cached_controller_byte_write()
     {
         byte[] rawData = [0x7b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x6c];
         using var input = new MemoryStream(rawData);
         await _sut.DeserializeAsync(input, false, TestContext.Current.CancellationToken);
         using var cancellationTokenSource = new CancellationTokenSource();
-        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource, 2);
+        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource, cancelOnSynchronousIo: true);
 
         // Act
         Func<Task> action = () => _sut.SerializeAsync(stream, false, cancellationTokenSource.Token);
 
         // Assert
-        await action.Should().ThrowAsync<OperationCanceledException>();
+        await action.Should().NotThrowAsync();
+        cancellationTokenSource.IsCancellationRequested.Should().BeTrue();
+        stream.Length.Should().BeGreaterThan(0);
         _controllerWriterMock.DidNotReceive().Write(Arg.Any<Stream>(), Arg.Any<object>());
     }
 
     [Fact]
-    public async Task SerializeAsync_should_observe_cancellation_after_synchronous_controller_write()
+    public async Task SerializeAsync_should_defer_cancellation_requested_during_synchronous_controller_write()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
         var chunk = new ControllerDataChunk(_controllerReaderMock, _controllerWriterMock)
@@ -307,7 +311,24 @@ public class ControllerDataChunkTests
         Func<Task> action = () => chunk.SerializeAsync(stream, false, cancellationTokenSource.Token);
 
         // Assert
-        await action.Should().ThrowAsync<OperationCanceledException>();
+        await action.Should().NotThrowAsync();
+        cancellationTokenSource.IsCancellationRequested.Should().BeTrue();
         _controllerWriterMock.Received(1).Write(Arg.Any<Stream>(), Arg.Any<object>());
     }
+
+    [Fact]
+    public async Task SerializeAsync_should_honor_pre_cancelled_token()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        cancellationTokenSource.Cancel();
+        using var stream = new MemoryStream();
+
+        // Act
+        Func<Task> action = () => _sut.SerializeAsync(stream, false, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        stream.Length.Should().Be(0);
+    }
+
 }
