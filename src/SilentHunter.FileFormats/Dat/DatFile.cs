@@ -99,6 +99,9 @@ public partial class DatFile : ChunkFile<DatChunk>, ISilentHunterFile<DatChunk>
     /// <exception cref="DatFileException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
     /// <exception cref="ObjectDisposedException">Thrown when the instance is disposed.</exception>
+    /// <remarks>
+    /// If loading is canceled or fails, this instance may be cleared or partially populated. Its state should be treated as undefined until a later successful load.
+    /// </remarks>
     public override async Task LoadAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         if (stream == null)
@@ -165,6 +168,9 @@ public partial class DatFile : ChunkFile<DatChunk>, ISilentHunterFile<DatChunk>
     /// <exception cref="DatFileException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
     /// <exception cref="ObjectDisposedException">Thrown when the instance is disposed.</exception>
+    /// <remarks>
+    /// If saving is canceled or fails, the target stream may contain partial output. The stream is not rolled back and should not be treated as a valid file.
+    /// </remarks>
     public override async Task SaveAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         if (stream == null)

@@ -33,6 +33,9 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="SdlFileException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
+    /// <remarks>
+    /// If loading is canceled or fails, this instance may be cleared or partially populated. Its state should be treated as undefined until a later successful load.
+    /// </remarks>
     public async Task LoadAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         if (stream == null)
@@ -84,6 +87,9 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="SdlFileException">Thrown when a parsing error occurs.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream" /> is null.</exception>
+    /// <remarks>
+    /// If saving is canceled or fails, the target stream may contain partial output. The stream is not rolled back and should not be treated as a valid file.
+    /// </remarks>
     public async Task SaveAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         if (stream == null)

@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.DependencyInjection;
 using SilentHunter.FileFormats.Dat.Chunks;
 using SilentHunter.FileFormats.Fixtures;
 using SilentHunter.Testing.Extensions;
@@ -125,6 +126,7 @@ public class DatFileIntegrationTests : IDisposable
     }
 
     [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
     public async Task LoadAsync_should_cancel_during_async_read_without_wrapping_cancellation()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
@@ -139,6 +141,48 @@ public class DatFileIntegrationTests : IDisposable
     }
 
     [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task LoadAsync_should_replace_state_when_loading_another_file_after_cancellation()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        byte[] interruptedFile = _datFileStream.ToArray();
+        BitConverter.GetBytes(uint.MaxValue).CopyTo(interruptedFile, sizeof(uint));
+        using var interruptedStream = new CancellationAfterFirstIoStream(interruptedFile, cancellationTokenSource);
+        DatFile sut = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+
+        // Act
+        Func<Task> cancelledLoad = () => sut.LoadAsync(interruptedStream, cancellationTokenSource.Token);
+
+        // Assert
+        await cancelledLoad.Should().ThrowAsync<OperationCanceledException>();
+        sut.HeaderFlags.Should().Be(uint.MaxValue);
+        sut.Chunks.Should().BeEmpty();
+
+        DatFile expected = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        _datFileStream.Position = 0;
+        // Act
+        await expected.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
+        _datFileStream.Position = 0;
+
+        // Assert
+        expected.HeaderFlags.Should().NotBe(uint.MaxValue);
+
+        // Act
+        await sut.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
+
+        // Assert
+        sut.HeaderFlags.Should().Be(expected.HeaderFlags);
+        sut.Chunks.Should().BeEquivalentTo(expected.Chunks,
+            options => options
+                .RespectingRuntimeTypes()
+                .IncludingProperties()
+                .IncludingFields()
+                .Excluding(c => c.ParentFile)
+                .Excluding(c => c.UnknownData));
+    }
+
+    [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
     public async Task SaveAsync_should_cancel_during_async_write_without_wrapping_cancellation()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
