@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
-    <ImplicitUsings>enable</ImplicitUsings>
     <DisableImplicitNuGetFallbackFolder>true</DisableImplicitNuGetFallbackFolder>
 
     <ContinuousIntegrationBuild Condition="'$(CI)'!=''">true</ContinuousIntegrationBuild>
@@ -10,8 +9,13 @@
     <!-- Ignoring all satelite assemblies from external dependencies to reduce build artifact size. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
-  
-  <ItemGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'SilentHunter.Controllers'">
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- Controllers are raw source code used by consumers. We don't know what usings they need. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'SilentHunter.Controllers'">
     <Using Include="System" />
     <Using Include="System.ComponentModel" />
     <Using Include="System.Collections.Generic" />
