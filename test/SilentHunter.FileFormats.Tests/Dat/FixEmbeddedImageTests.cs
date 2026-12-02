@@ -31,7 +31,7 @@ public class FixEmbeddedImageTests : IDisposable
     public async Task Should_fix_tga()
     {
         const int chunkIndexThatIsFaulty = 24;
-        DatFile datFile = _compiledControllers.ServiceProvider.GetRequiredService<DatFile>();
+        using DatFile datFile = _compiledControllers.ServiceProvider.GetRequiredService<IFileFactory>().CreateFile<DatFile>();
 
         // Act
         await datFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
