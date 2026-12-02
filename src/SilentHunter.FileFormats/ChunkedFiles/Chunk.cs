@@ -95,7 +95,7 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     {
         _size = stream.Length - stream.Position;
         byte[] buffer = Bytes = new byte[_size];
-        return stream.ReadAsync(buffer, 0, (int)_size, cancellationToken);
+        return stream.ReadExactlyAsync(buffer, buffer.Length, cancellationToken).AsTask();
     }
 
     /// <summary>
