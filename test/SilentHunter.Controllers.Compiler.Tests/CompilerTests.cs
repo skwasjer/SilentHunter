@@ -35,17 +35,17 @@ public abstract class CompilerTests<TCompiler> : IAsyncLifetime
         }
     }
 
-    public virtual Task InitializeAsync()
+    public virtual ValueTask InitializeAsync()
     {
         _sut = CreateSubject(_fileSystem);
-        return Task.CompletedTask;
+        return default;
     }
 
-    public virtual Task DisposeAsync()
+    public virtual ValueTask DisposeAsync()
     {
         // ReSharper disable once SuspiciousTypeConversion.Global - justification: our CSharpCompiler implements it
         (_sut as IDisposable)?.Dispose();
-        return Task.CompletedTask;
+        return default;
     }
 
     private TCompiler CreateSubject(IFileSystem fileSystem)
