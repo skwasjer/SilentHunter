@@ -18,8 +18,8 @@ public class ByteCollectionAssertions : GenericCollectionAssertions<byte>
 
     private class CombinedState : IDisposable
     {
-        public CompareState Expected { get; set; }
-        public CompareState Subject { get; set; }
+        public CompareState Expected { get; set; } = null!;
+        public CompareState Subject { get; set; } = null!;
 
         public bool IsDone { get => Expected.IsDone && Subject.IsDone; }
         public bool IsDoneSuccessfully { get => IsDone && Expected.Position == Subject.Position; }
@@ -82,7 +82,7 @@ public class ByteCollectionAssertions : GenericCollectionAssertions<byte>
         }
     }
 
-    public AndConstraint<ByteCollectionAssertions> BeEquivalentTo(IEnumerable<byte> expectedCollection, string because = null, params object[] reasonArgs)
+    public AndConstraint<ByteCollectionAssertions> BeEquivalentTo(IEnumerable<byte> expectedCollection, string because = "", params object[] reasonArgs)
     {
         if (expectedCollection == null)
         {

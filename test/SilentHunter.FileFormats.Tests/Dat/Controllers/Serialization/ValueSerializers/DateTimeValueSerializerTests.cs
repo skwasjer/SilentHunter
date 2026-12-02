@@ -14,7 +14,7 @@ public class DateTimeValueSerializerTests
 #pragma warning disable 649
         public DateTime Supported;
 
-        public string NotSupported;
+        public string? NotSupported;
 #pragma warning restore 649
     }
 
@@ -25,7 +25,7 @@ public class DateTimeValueSerializerTests
     {
         _sut = new DateTimeValueSerializer();
 
-        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.Supported));
+        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.Supported))!;
         _serializationContext = new ControllerSerializationContext(field, Substitute.For<Controller>());
     }
 
@@ -41,7 +41,7 @@ public class DateTimeValueSerializerTests
     [Fact]
     public void When_member_is_not_dateTime_should_return_false()
     {
-        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.NotSupported));
+        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.NotSupported))!;
 
         // Act & assert
         _sut.IsSupported(new ControllerSerializationContext(field, Substitute.For<Controller>()))

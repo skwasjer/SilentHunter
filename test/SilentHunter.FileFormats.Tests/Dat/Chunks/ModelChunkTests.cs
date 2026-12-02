@@ -62,7 +62,8 @@ public class ModelChunkTests
     [InlineData(false, "Model.chunkdata")]
     public async Task Given_raw_chunk_data_when_deserializing_should_load_model(bool includeNormals, string resourceName)
     {
-        byte[] rawChunkData = GetType().Assembly.GetManifestResourceStream(GetType(), resourceName).ToArray();
+        byte[] rawChunkData = (GetType().Assembly.GetManifestResourceStream(GetType(), resourceName)
+            ?? throw new InvalidOperationException($"Embedded model test data '{resourceName}' was not found.")).ToArray();
 
         ModelChunk expectedChunk = GetPopulatedModelChunk(includeNormals);
 
@@ -110,7 +111,8 @@ public class ModelChunkTests
     [InlineData("Model.chunkdata")]
     public async Task Given_raw_chunk_data_when_deserializing_and_serializing_should_produce_same_binary_representation(string resourceName)
     {
-        byte[] rawChunkData = GetType().Assembly.GetManifestResourceStream(GetType(), resourceName).ToArray();
+        byte[] rawChunkData = (GetType().Assembly.GetManifestResourceStream(GetType(), resourceName)
+            ?? throw new InvalidOperationException($"Embedded model test data '{resourceName}' was not found.")).ToArray();
         var chunk = new ModelChunk();
 
         using var ms = new MemoryStream(rawChunkData);

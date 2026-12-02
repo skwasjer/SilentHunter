@@ -22,7 +22,8 @@ public class DatFileIntegrationTests : IDisposable
         _compiledControllers = compiledControllers ?? throw new ArgumentNullException(nameof(compiledControllers));
         _fileFactory = _compiledControllers.ServiceProvider.GetRequiredService<IFileFactory>();
 
-        _datFileStream = new MemoryStream(GetType().Assembly.GetManifestResourceStream(GetType(), "DatFileTest.dat").ToArray());
+        _datFileStream = new MemoryStream((GetType().Assembly.GetManifestResourceStream(GetType(), "DatFileTest.dat")
+            ?? throw new InvalidOperationException("Embedded DAT test data was not found.")).ToArray());
         // S3D appends S3DSettings chunk of 12 bytes. Remove it.
         _datFileStream.SetLength(_datFileStream.Length - 12);
     }

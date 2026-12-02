@@ -19,7 +19,8 @@ public class StateMachineControllerSerializerTests
         _sut = new StateMachineControllerSerializer();
         _controller = Substitute.For<StateMachineController>();
 
-        _rawControllerData = GetType().Assembly.GetManifestResourceStream(GetType(), "StateMachineController.chunkdata").ToArray();
+        _rawControllerData = (GetType().Assembly.GetManifestResourceStream(GetType(), "StateMachineController.chunkdata")
+            ?? throw new InvalidOperationException("Embedded controller test data was not found.")).ToArray();
     }
 
     [Fact]

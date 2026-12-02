@@ -100,13 +100,13 @@ public class MaterialChunkTests
     [InlineData("", 0)]
     [InlineData("", 789)]
     [InlineData("", -1)]
-    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string texture, int tgaTextureSize)
+    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string? texture, int tgaTextureSize)
     {
         var chunk = new MaterialChunk
         {
             Id = 456,
             CreationTime = new DateTime(2008, 8, 13, 16, 50, 13),
-            Texture = texture,
+            Texture = texture!,
             TgaTextureSize = tgaTextureSize
         };
 

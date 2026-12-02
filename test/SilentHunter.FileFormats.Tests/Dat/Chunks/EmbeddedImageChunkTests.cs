@@ -33,13 +33,13 @@ public class EmbeddedImageChunkTests
     [InlineData("tga", ImageFormat.Tga)]
     [InlineData("dds", ImageFormat.Dds)]
     [InlineData(null, ImageFormat.Unknown)]
-    public async Task When_writing_imageData_should_attempt_to_detect_image_format(string imageIdentifier, ImageFormat expectedImageFormat)
+    public async Task When_writing_imageData_should_attempt_to_detect_image_format(string? imageIdentifier, ImageFormat expectedImageFormat)
     {
         byte[] fakeImageData = [0x1, 0x2, 0x3, 0x4];
         IImageFormatDetector imageFormatDetectorMock = Substitute.For<IImageFormatDetector>();
         imageFormatDetectorMock
             .GetImageFormat(Arg.Any<Stream>())
-            .Returns(imageIdentifier);
+            .Returns(imageIdentifier!);
         var chunk = new EmbeddedImageChunk(new ImageFormatDetection([imageFormatDetectorMock]));
 
         // Act
@@ -69,13 +69,13 @@ public class EmbeddedImageChunkTests
     [InlineData("tga", ImageFormat.Tga)]
     [InlineData("dds", ImageFormat.Dds)]
     [InlineData(null, ImageFormat.Unknown)]
-    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string imageIdentifier, ImageFormat expectedImageFormat)
+    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string? imageIdentifier, ImageFormat expectedImageFormat)
     {
         byte[] fakeImageData = [0x1, 0x2, 0x3, 0x4];
         IImageFormatDetector imageFormatDetectorMock = Substitute.For<IImageFormatDetector>();
         imageFormatDetectorMock
             .GetImageFormat(Arg.Any<Stream>())
-            .Returns(imageIdentifier);
+            .Returns(imageIdentifier!);
         var chunk = new EmbeddedImageChunk();
 
         using var ms = new MemoryStream();
@@ -109,12 +109,11 @@ public class EmbeddedImageChunkTests
     [Fact]
     public async Task Given_null_byteArray_when_writing_should_throw()
     {
-        byte[] imageData = null;
+        byte[]? imageData = null;
         var chunk = new EmbeddedImageChunk();
 
         // Act
-        // ReSharper disable once ExpressionIsAlwaysNull
-        Func<Task> act = () => chunk.WriteAsync(imageData);
+        Func<Task> act = () => chunk.WriteAsync(imageData!);
 
         // Assert
         await act.Should()
@@ -125,12 +124,11 @@ public class EmbeddedImageChunkTests
     [Fact]
     public async Task Given_null_stream_when_writing_should_throw()
     {
-        Stream imageData = null;
+        Stream? imageData = null;
         var chunk = new EmbeddedImageChunk();
 
         // Act
-        // ReSharper disable once ExpressionIsAlwaysNull
-        Func<Task> act = () => chunk.WriteAsync(imageData);
+        Func<Task> act = () => chunk.WriteAsync(imageData!);
 
         // Assert
         await act.Should()

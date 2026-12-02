@@ -30,7 +30,7 @@ public abstract class CompilerTests<TCompiler> : IAsyncLifetime
             string fn = $"{Path.DirectorySeparatorChar}src{Path.DirectorySeparatorChar}Fake{Path.DirectorySeparatorChar}{typeName}.cs";
             string contents = $"public class {typeName} {{ }}";
             _fakeSourceFiles.Add(fn, contents);
-            _fileSystem.Directory.CreateDirectory(Path.GetDirectoryName(fn));
+            _fileSystem.Directory.CreateDirectory(Path.GetDirectoryName(fn)!);
             _fileSystem.File.WriteAllText(fn, contents);
         }
     }
@@ -48,21 +48,21 @@ public abstract class CompilerTests<TCompiler> : IAsyncLifetime
         return default;
     }
 
-    private TCompiler CreateSubject(IFileSystem fileSystem)
+    private static TCompiler CreateSubject(IFileSystem fileSystem)
     {
-        return (TCompiler)Activator.CreateInstance(
+        return (TCompiler)(Activator.CreateInstance(
             typeof(TCompiler),
             BindingFlags.Instance | BindingFlags.NonPublic,
             null,
             [fileSystem],
-            null);
+            null) ?? throw new InvalidOperationException($"Could not create {typeof(TCompiler)}."));
     }
 
     [Fact]
     public void Given_null_file_names_when_compiling_should_throw()
     {
         // Act
-        Action act = () => _sut.CompileCode((string[])null, new CompilerOptions());
+        Action act = () => _sut.CompileCode(null, new CompilerOptions());
 
         // Assert
         act.Should()
@@ -125,7 +125,7 @@ public abstract class CompilerTests<TCompiler> : IAsyncLifetime
         byte[] targetDllFileData = _fileSystem.File.ReadAllBytes(TargetDllFile);
         targetDllFileData.Should().NotBeEmpty("the assembly DLL contains IL");
 
-        string pdbFile = _fileSystem.Path.Combine(_fileSystem.Path.GetDirectoryName(TargetDllFile), _fileSystem.Path.GetFileNameWithoutExtension(TargetDllFile) + ".pdb");
+        string pdbFile = _fileSystem.Path.Combine(_fileSystem.Path.GetDirectoryName(TargetDllFile)!, _fileSystem.Path.GetFileNameWithoutExtension(TargetDllFile) + ".pdb");
         _fileSystem.File.Exists(pdbFile).Should().BeTrue("a PDB should be generated");
         _fileSystem.File.ReadAllBytes(pdbFile).Should().NotBeEmpty("a PDB cannot be empty");
 

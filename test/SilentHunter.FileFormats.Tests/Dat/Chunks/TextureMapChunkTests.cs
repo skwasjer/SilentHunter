@@ -93,7 +93,7 @@ public class TextureMapChunkTests
     [InlineData("my texture.tga", TextureMapType.SpecularMap, MaterialAttributes.CullNone | MaterialAttributes.NoDxtCompression)]
     [InlineData("", TextureMapType.AmbientOcclusionMap, MaterialAttributes.DisableZBufferWrite)]
     [InlineData(null, TextureMapType.NormalMap, MaterialAttributes.None)]
-    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string texture, TextureMapType textureMapType, MaterialAttributes materialAttributes)
+    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string? texture, TextureMapType textureMapType, MaterialAttributes materialAttributes)
     {
         var chunk = new TextureMapChunk
         {
@@ -103,7 +103,7 @@ public class TextureMapChunkTests
             MapType = textureMapType,
             Attributes = materialAttributes,
             CreationTime = new DateTime(2008, 8, 13, 16, 50, 13),
-            Texture = texture,
+            Texture = texture!,
             TgaTextureSize = 789
         };
 

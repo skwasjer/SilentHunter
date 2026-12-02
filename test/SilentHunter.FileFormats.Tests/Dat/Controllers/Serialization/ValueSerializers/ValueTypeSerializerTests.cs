@@ -13,7 +13,7 @@ public class ValueTypeSerializerTests
 #pragma warning disable 649
         public T Supported;
 
-        public string NotSupported;
+        public string? NotSupported;
 #pragma warning restore 649
     }
 
@@ -39,7 +39,7 @@ public class ValueTypeSerializerTests
     [Fact]
     public void When_member_is_not_supported_should_return_false()
     {
-        FieldInfo field = typeof(TestClass<float>).GetField(nameof(TestClass<float>.NotSupported));
+        FieldInfo field = typeof(TestClass<float>).GetField(nameof(TestClass<float>.NotSupported))!;
 
         // Act & assert
         _sut.IsSupported(new ControllerSerializationContext(field, Substitute.For<Controller>()))
@@ -52,7 +52,7 @@ public class ValueTypeSerializerTests
     [InlineData(typeof(TestClass<Axis>), Axis.Y)]
     public void Given_value_when_serializing_should_write_value_type(Type typeWithSupportedField, object value)
     {
-        FieldInfo field = typeWithSupportedField.GetField("Supported");
+        FieldInfo field = typeWithSupportedField.GetField("Supported")!;
         var serializationContext = new ControllerSerializationContext(field, Substitute.For<Controller>());
 
         using var ms = new MemoryStream();
@@ -69,7 +69,7 @@ public class ValueTypeSerializerTests
     [InlineData(Axis.Y, typeof(TestClass<Axis>))]
     public void Given_serialized_value_type_when_deserializing_should_return_typed_value_type(object value, Type expectedType)
     {
-        FieldInfo field = expectedType.GetField("Supported");
+        FieldInfo field = expectedType.GetField("Supported")!;
         var serializationContext = new ControllerSerializationContext(field, Substitute.For<Controller>());
 
         using var ms = new MemoryStream(BitConverter.GetBytes((int)value));

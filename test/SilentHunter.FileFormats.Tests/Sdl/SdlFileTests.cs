@@ -34,7 +34,7 @@ public class SdlFileTests
     public async Task Given_saved_items_when_loading_should_match(Stream stream, params SoundInfo[] expectedSoundInfos)
     {
         stream.Dispose(); // Don't need this.
-        expectedSoundInfos?.ToList().ForEach(si => _sut.Add(si));
+        expectedSoundInfos.ToList().ForEach(si => _sut.Add(si));
 
         using (var ms = new MemoryStream())
         {
@@ -144,7 +144,7 @@ public class SdlFileTests
     [Fact]
     public async Task LoadAsync_should_cancel_during_async_read_without_wrapping_cancellation()
     {
-        using var fixture = typeof(SdlFileTests).Assembly.GetManifestResourceStream(typeof(SdlFileTests), "SdlWithOneItem.sdl");
+        using var fixture = GetRequiredResourceStream(typeof(SdlFileTests).Assembly, typeof(SdlFileTests), "SdlWithOneItem.sdl");
         using var cancellationTokenSource = new CancellationTokenSource();
         using var stream = new CancellationAfterFirstIoStream(fixture.ToArray(), cancellationTokenSource);
 
@@ -206,7 +206,7 @@ public class SdlFileTests
     [Fact]
     public async Task SaveAsync_should_preserve_fixture_bytes_after_cancellable_round_trip()
     {
-        using var fixture = typeof(SdlFileTests).Assembly.GetManifestResourceStream(typeof(SdlFileTests), "SdlWithOneItem.sdl");
+        using var fixture = GetRequiredResourceStream(typeof(SdlFileTests).Assembly, typeof(SdlFileTests), "SdlWithOneItem.sdl");
         byte[] expectedBytes = fixture.ToArray();
         fixture.Position = 0;
         await _sut.LoadAsync(fixture, TestContext.Current.CancellationToken);
@@ -259,7 +259,7 @@ public class SdlFileTests
 
         yield return
         [
-            thisAssembly.GetManifestResourceStream(thisType, "SdlWithOneItem.sdl"),
+            GetRequiredResourceStream(thisAssembly, thisType, "SdlWithOneItem.sdl"),
             new SoundInfo
             {
                 Category = SoundCategory.FxMain,
@@ -283,7 +283,7 @@ public class SdlFileTests
 
         yield return
         [
-            thisAssembly.GetManifestResourceStream(thisType, "SdlWithTwoItems.sdl"),
+            GetRequiredResourceStream(thisAssembly, thisType, "SdlWithTwoItems.sdl"),
             new SoundInfo
             {
                 Category = SoundCategory.FxMain,
@@ -327,17 +327,17 @@ public class SdlFileTests
         yield return
         [
             // Only has S3D special header, and no items.
-            thisAssembly.GetManifestResourceStream(thisType, "SdlWithS3DHeader.sdl")
+            GetRequiredResourceStream(thisAssembly, thisType, "SdlWithS3DHeader.sdl")
         ];
     }
 
     public static IEnumerable<object[]> TestCasesWithInvalidData()
     {
-        byte[] GetSoundInfo()
+        static byte[] GetSoundInfo()
         {
             Type thisType = typeof(SdlFileTests);
             Assembly thisAssembly = thisType.Assembly;
-            return thisAssembly.GetManifestResourceStream(thisType, "SdlWithOneItem.sdl").ToArray();
+            return GetRequiredResourceStream(thisAssembly, thisType, "SdlWithOneItem.sdl").ToArray();
         }
 
         byte[] testData = GetSoundInfo();
@@ -375,14 +375,20 @@ public class SdlFileTests
     {
         (_sut as ISilentHunterFile<SoundInfo>).Items.Should().BeSameAs(_sut);
     }
+
+    private static Stream GetRequiredResourceStream(Assembly assembly, Type type, string resourceName)
+    {
+        return assembly.GetManifestResourceStream(type, resourceName)
+            ?? throw new InvalidOperationException($"Embedded SDL test data '{resourceName}' was not found.");
+    }
 }
 
 public class SoundInfoTestCase
 {
-    public byte[] Data { get; set; }
+    public byte[] Data { get; set; } = null!;
     public int ExpectedIndex { get; set; } = 1;
     public int ExpectedOffset { get; set; } = 274;
-    public string ExpectedError { get; set; }
+    public string ExpectedError { get; set; } = null!;
 
     public override string ToString()
     {

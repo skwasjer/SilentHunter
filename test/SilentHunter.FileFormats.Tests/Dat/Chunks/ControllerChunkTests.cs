@@ -55,7 +55,7 @@ public class ControllerChunkTests
     [InlineData("Some Name")]
     [InlineData("")]
     [InlineData(null)]
-    public async Task When_serializing_should_produce_correct_binary_data(string controllerName)
+    public async Task When_serializing_should_produce_correct_binary_data(string? controllerName)
     {
         byte[] expectedRawData = new byte[] { 0xc8, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }
                 .Concat(controllerName == null ? [] : FileEncoding.Default.GetBytes(controllerName + '\0'))
@@ -65,7 +65,7 @@ public class ControllerChunkTests
         {
             Id = 456,
             ParentId = 123,
-            Name = controllerName
+            Name = controllerName!
         };
 
         using var ms = new MemoryStream();
@@ -80,7 +80,7 @@ public class ControllerChunkTests
     [InlineData("Some Name")]
     [InlineData("")]
     [InlineData(null)]
-    public async Task When_deserializing_should_read_correctly(string controllerName)
+    public async Task When_deserializing_should_read_correctly(string? controllerName)
     {
         byte[] rawData = new byte[] { 0xc8, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }
                 .Concat(controllerName == null ? [] : FileEncoding.Default.GetBytes(controllerName + '\0'))
@@ -102,13 +102,13 @@ public class ControllerChunkTests
     [InlineData("my label")]
     [InlineData("")]
     [InlineData(null)]
-    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string controllerName)
+    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string? controllerName)
     {
         var chunk = new ControllerChunk
         {
             Id = 456,
             ParentId = 123,
-            Name = controllerName
+            Name = controllerName!
         };
 
         using var ms = new MemoryStream();

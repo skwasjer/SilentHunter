@@ -67,9 +67,9 @@ public class LabelChunkTests
     [InlineData("my label")]
     [InlineData("")]
     [InlineData(null)]
-    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string label)
+    public async Task When_serializing_and_then_deserializing_should_produce_equivalent(string? label)
     {
-        var chunk = new LabelChunk { ParentId = 123, Text = label };
+        var chunk = new LabelChunk { ParentId = 123, Text = label! };
 
         using var ms = new MemoryStream();
         await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);

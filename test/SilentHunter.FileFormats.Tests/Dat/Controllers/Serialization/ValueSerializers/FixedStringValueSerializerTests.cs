@@ -13,9 +13,9 @@ public class FixedStringValueSerializerTests
     {
 #pragma warning disable 649
         [FixedString(10)]
-        public string Supported;
+        public string? Supported;
 
-        public string NotSupported;
+        public string? NotSupported;
 #pragma warning restore 649
     }
 
@@ -26,7 +26,7 @@ public class FixedStringValueSerializerTests
     {
         _sut = new FixedStringValueSerializer();
 
-        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.Supported));
+        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.Supported))!;
         _serializationContext = new ControllerSerializationContext(field, Substitute.For<Controller>());
     }
 
@@ -42,7 +42,7 @@ public class FixedStringValueSerializerTests
     [Fact]
     public void When_member_is_string_and_does_not_have_fixedStringAttribute_should_return_false()
     {
-        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.NotSupported));
+        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.NotSupported))!;
 
         // Act & assert
         _sut.IsSupported(new ControllerSerializationContext(field, Substitute.For<Controller>()))
@@ -55,12 +55,12 @@ public class FixedStringValueSerializerTests
     [InlineData("", "\0\0\0\0\0\0\0\0\0\0")]
     [InlineData("short", "short\0\0\0\0\0")]
     [InlineData("exactly 10", "exactly 10")]
-    public void Given_fixed_string_when_serializing_should_write_fixed_string_correctly(string value, string expectedSerialized)
+    public void Given_fixed_string_when_serializing_should_write_fixed_string_correctly(string? value, string expectedSerialized)
     {
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms, FileEncoding.Default);
         // Act
-        _sut.Serialize(writer, _serializationContext, value);
+        _sut.Serialize(writer, _serializationContext, value!);
 
         // Assert
         FileEncoding.Default.GetString(ms.ToArray()).Should().BeEquivalentTo(expectedSerialized);

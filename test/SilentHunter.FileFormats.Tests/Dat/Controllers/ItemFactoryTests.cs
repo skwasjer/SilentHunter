@@ -1,5 +1,4 @@
-﻿#nullable enable
-using System;
+﻿using System;
 using Microsoft.Extensions.DependencyInjection;
 using SilentHunter.Controllers;
 using SilentHunter.FileFormats.Fixtures;

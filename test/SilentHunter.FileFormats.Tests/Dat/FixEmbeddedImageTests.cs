@@ -19,7 +19,8 @@ public class FixEmbeddedImageTests : IDisposable
     {
         _compiledControllers = compiledControllers ?? throw new ArgumentNullException(nameof(compiledControllers));
 
-        _datFileStream = new MemoryStream(GetType().Assembly.GetManifestResourceStream(GetType(), "TgaHeaderErrors.dat").ToArray());
+        _datFileStream = new MemoryStream((GetType().Assembly.GetManifestResourceStream(GetType(), "TgaHeaderErrors.dat")
+            ?? throw new InvalidOperationException("Embedded TGA test data was not found.")).ToArray());
     }
 
     public void Dispose()

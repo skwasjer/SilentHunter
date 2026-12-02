@@ -11,10 +11,10 @@ public class StringValueSerializerTests
     private class TestClass
     {
 #pragma warning disable 649
-        public string Supported;
+        public string? Supported;
 
         [FixedString(10)]
-        public string NotSupported;
+        public string? NotSupported;
 #pragma warning restore 649
     }
 
@@ -25,7 +25,7 @@ public class StringValueSerializerTests
     {
         _sut = new StringValueSerializer();
 
-        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.Supported));
+        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.Supported))!;
         _serializationContext = new ControllerSerializationContext(field, Substitute.For<Controller>());
     }
 
@@ -41,7 +41,7 @@ public class StringValueSerializerTests
     [Fact]
     public void When_member_is_string_and_does_not_have_fixedStringAttribute_should_return_false()
     {
-        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.NotSupported));
+        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.NotSupported))!;
 
         // Act & assert
         _sut.IsSupported(new ControllerSerializationContext(field, Substitute.For<Controller>()))
@@ -55,12 +55,12 @@ public class StringValueSerializerTests
     [InlineData("short", "short\0")]
     [InlineData("exactly 10", "exactly 10\0")]
     [InlineData("a very long string", "a very long string\0")]
-    public void Given_string_when_serializing_should_write_null_terminated_string(string value, string expectedSerialized)
+    public void Given_string_when_serializing_should_write_null_terminated_string(string? value, string expectedSerialized)
     {
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms, FileEncoding.Default);
         // Act
-        _sut.Serialize(writer, _serializationContext, value);
+        _sut.Serialize(writer, _serializationContext, value!);
 
         // Assert
         FileEncoding.Default.GetString(ms.ToArray()).Should().BeEquivalentTo(expectedSerialized);
@@ -72,7 +72,7 @@ public class StringValueSerializerTests
     [InlineData("short\0", "short")]
     [InlineData("exactly 10\0", "exactly 10")]
     [InlineData("a very long string\0", "a very long string")]
-    public void Given_null_terminated_serialized_string_when_deserializing_should_return_string_without_terminator(string serialized, string expectedDeserialized)
+    public void Given_null_terminated_serialized_string_when_deserializing_should_return_string_without_terminator(string serialized, string? expectedDeserialized)
     {
         using var ms = new MemoryStream(FileEncoding.Default.GetBytes(serialized));
         using var reader = new BinaryReader(ms, FileEncoding.Default);

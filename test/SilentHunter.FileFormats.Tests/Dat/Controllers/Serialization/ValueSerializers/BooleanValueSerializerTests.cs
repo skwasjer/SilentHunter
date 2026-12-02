@@ -13,7 +13,7 @@ public class BooleanValueSerializerTests
 #pragma warning disable 649
         public bool Supported;
 
-        public string NotSupported;
+        public string? NotSupported;
 #pragma warning restore 649
     }
 
@@ -24,7 +24,7 @@ public class BooleanValueSerializerTests
     {
         _sut = new BooleanValueSerializer();
 
-        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.Supported));
+        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.Supported))!;
         _serializationContext = new ControllerSerializationContext(field, Substitute.For<Controller>());
     }
 
@@ -40,7 +40,7 @@ public class BooleanValueSerializerTests
     [Fact]
     public void When_member_is_not_bool_should_return_false()
     {
-        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.NotSupported));
+        FieldInfo field = typeof(TestClass).GetField(nameof(TestClass.NotSupported))!;
 
         // Act & assert
         _sut.IsSupported(new ControllerSerializationContext(field, Substitute.For<Controller>()))
