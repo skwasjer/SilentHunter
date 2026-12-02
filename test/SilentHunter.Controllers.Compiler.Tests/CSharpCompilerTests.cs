@@ -1,11 +1,7 @@
 ﻿#if NETFRAMEWORK
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Reflection;
 
-namespace SilentHunter.Controllers.Compiler.Tests
+namespace SilentHunter.Controllers.Compiler
 {
     public class CSharpCompilerTests : CompilerTests<CSharpCompiler>
     {

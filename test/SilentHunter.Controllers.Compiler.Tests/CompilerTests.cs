@@ -3,7 +3,7 @@ using System.Reflection;
 using SilentHunter.Testing.FluentAssertions;
 using Testably.Abstractions.Testing;
 
-namespace SilentHunter.Controllers.Compiler.Tests;
+namespace SilentHunter.Controllers.Compiler;
 
 public abstract class CompilerTests<TCompiler> : IAsyncLifetime
     where TCompiler : ICSharpCompiler
