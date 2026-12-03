@@ -42,6 +42,7 @@ public sealed class LabelChunk : DatChunk
         ParentId = reader.ReadUInt64();
 
         // The rest of the stream holds the name + terminating zero.
+        Text = null;
         if (stream.Length > stream.Position)
         {
             Text = reader.ReadNullTerminatedString();

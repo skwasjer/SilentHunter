@@ -121,6 +121,27 @@ public class ControllerChunkTests
     }
 
     [Fact]
+    public async Task DeserializeAsync_should_clear_name_when_reused_for_chunk_without_name()
+    {
+        var chunk = new ControllerChunk { Name = "Previous name" };
+        using var stream = new MemoryStream();
+        await chunk.SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        stream.Position = 0;
+        await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+        chunk.Name.Should().Be("Previous name");
+
+        stream.SetLength(0);
+        await new ControllerChunk().SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        stream.Position = 0;
+
+        // Act
+        await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+
+        // Assert
+        chunk.Name.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Given_stream_contains_more_data_than_chunk_needs_should_advance_to_end()
     {
         var chunk = new ControllerChunk { Name = "ControllerName" };

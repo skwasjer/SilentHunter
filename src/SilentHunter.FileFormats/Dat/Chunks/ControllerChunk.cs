@@ -48,6 +48,7 @@ public sealed class ControllerChunk : DatChunk
         Debug.Assert(alwaysZero == byte.MinValue, "Controllers: expecting byte=0.");
 
         // The rest of the stream holds the name + terminating zero.
+        Name = null;
         if (stream.Length > stream.Position)
         {
             Name = reader.ReadNullTerminatedString();

@@ -82,6 +82,31 @@ public class LabelChunkTests
     }
 
     [Fact]
+    public async Task DeserializeAsync_should_clear_text_when_reused_for_chunk_without_text()
+    {
+        var chunk = new LabelChunk { Text = "Previous label" };
+        using var stream = new MemoryStream();
+        await chunk.SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        stream.Position = 0;
+        await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+        chunk.Text.Should().Be("Previous label");
+
+        stream.SetLength(0);
+        using (var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true))
+        {
+            writer.Write(123UL);
+        }
+
+        stream.Position = 0;
+
+        // Act
+        await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+
+        // Assert
+        chunk.Text.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Given_stream_contains_more_data_than_chunk_needs_should_advance_to_end()
     {
         var chunk = new LabelChunk();

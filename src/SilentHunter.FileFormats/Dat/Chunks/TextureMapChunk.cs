@@ -126,6 +126,7 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
         _creationTimeSinceEpoch = reader.ReadInt64();
 
         // The rest of the stream holds the texture name + terminating zero.
+        Texture = null;
         if (stream.Length > stream.Position)
         {
             Texture = reader.ReadNullTerminatedString();

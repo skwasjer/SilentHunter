@@ -96,6 +96,7 @@ public sealed class ModelChunk : DatChunk
         Vertices = vertices;
         VertexIndices = vertexIndices;
         TextureIndices = [new UvMap { Channel = PrimaryChannelIndex, TextureIndices = textureIndices }];
+        Normals = Array.Empty<Vector3>(); // Normals are optional, loaded below if stream contains them.
         MaterialIndices = materialIndices;
 
         TextureCoordinates = ReadTextureCoordinates(reader);
