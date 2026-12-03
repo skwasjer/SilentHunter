@@ -72,8 +72,8 @@ public sealed class Animation1Chunk : DatChunk
 
         using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
+        // Read the id and parent id.
         Id = reader.ReadUInt32();
-        // Read the parent id.
         ParentId = reader.ReadUInt32();
 
         // The rest of the stream holds the name + terminating zero.
@@ -96,8 +96,9 @@ public sealed class Animation1Chunk : DatChunk
 
         using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        // Write the parent id.
-        writer.Write(ParentId);
+        // Write the id and parent id.
+        writer.Write((uint)Id);
+        writer.Write((uint)ParentId);
 
         // Write name + terminating zero.
         if (!string.IsNullOrEmpty(Name))
