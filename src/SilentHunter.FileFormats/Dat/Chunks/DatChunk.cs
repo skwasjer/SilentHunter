@@ -105,6 +105,8 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     /// <param name="cancellationToken">The cancellation token.</param>
     protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var regionStream = stream as RegionStream;
         long origin = regionStream?.BaseStream.Position ?? stream.Position;
         long relativeOrigin = stream.Position;
@@ -126,6 +128,7 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     public async Task DeserializeAsync(Stream stream, bool includeHeader, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         if (includeHeader)
         {
             await ((IRawSerializable)this).DeserializeAsync(stream, cancellationToken).ConfigureAwait(false);
@@ -144,6 +147,7 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     public async Task SerializeAsync(Stream stream, bool includeHeader, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         if (includeHeader)
         {
             await ((IRawSerializable)this).SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
@@ -159,13 +163,13 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
         cancellationToken.ThrowIfCancellationRequested();
 
         // Deserialize the chunk header. The magic is already read for this chunk.
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
         // Read the subtype.
-        SubType = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        SubType = reader.ReadInt32();
 
         // Read chunk size.
-        int chunkSize = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        int chunkSize = reader.ReadInt32();
         _size = chunkSize + ChunkHeaderSize;
         if (_size < 0)
         {
@@ -205,20 +209,19 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        await writer.WriteInt32Async(SubType, cancellationToken).ConfigureAwait(false);
+        writer.Write(SubType);
 
         long origin = stream.Position;
-        await writer.WriteInt32Async(0, cancellationToken).ConfigureAwait(false); // Empty placeholder for size.
+        writer.Write(0); // Empty placeholder for size.
 
         await SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
 
-        cancellationToken.ThrowIfCancellationRequested();
         long currentPos = stream.Position;
         stream.Seek(origin, SeekOrigin.Begin);
         _size = currentPos - origin - 4 + ChunkHeaderSize;
-        await writer.WriteUInt32Async((uint)(_size - ChunkHeaderSize), cancellationToken).ConfigureAwait(false);
+        writer.Write((uint)(_size - ChunkHeaderSize));
         stream.Seek(currentPos, SeekOrigin.Begin);
     }
 
@@ -232,14 +235,15 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     public virtual object Clone()
     {
         using var ms = new MemoryStream();
-        using (var writer = new ChunkWriter<DatFile.Magics, DatChunk>(ms, true))
+        var datFile = (DatFile)ParentFile;
+        using (ChunkWriter<DatFile.Magics, DatChunk> writer = datFile.CreateWriter(ms))
         {
             writer.WriteAsync(this, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         ms.Position = 0;
 
-        using (ChunkReader<DatFile.Magics, DatChunk> reader = ((DatFile)ParentFile).CreateReader(ms))
+        using (ChunkReader<DatFile.Magics, DatChunk> reader = datFile.CreateReader(ms))
         {
             return reader.ReadAsync(CancellationToken.None).GetAwaiter().GetResult();
         }
@@ -252,21 +256,19 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     /// <param name="reader">The reader.</param>
     /// <param name="func">The func providing the data.</param>
     /// <param name="description">The description of it, if any</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Returns the value read using the <paramref name="func" />.</returns>
-    private protected async ValueTask<T> ReadUnknownDataAsync<T>
+    private protected T ReadUnknownData<T>
     (
-        AsyncBinaryReader reader,
-        Func<AsyncBinaryReader, CancellationToken, ValueTask<T>> func,
-        string description,
-        CancellationToken cancellationToken)
+        BinaryReader reader,
+        Func<BinaryReader, T> func,
+        string description)
         where T : struct
     {
         int structSize = Marshal.SizeOf<T>();
         long relativeOffset = reader.BaseStream.Position - structSize;
         var regionStream = reader.BaseStream as RegionStream;
         long absoluteOffset = regionStream?.BaseStream.Position - structSize ?? relativeOffset;
-        T value = await func(reader, cancellationToken).ConfigureAwait(false);
+        T value = func(reader);
         PushUnknownData(absoluteOffset, relativeOffset, value, description);
         return value;
     }

@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+
 using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Sdl;
@@ -57,6 +58,7 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
             while (stream.Position < stream.Length)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
                 itemStartPosition = stream.Position;
                 var sndInfo = new SoundInfo();
                 await ((IRawSerializable)sndInfo).DeserializeAsync(stream, cancellationToken).ConfigureAwait(false);
@@ -69,6 +71,9 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
 
                 Add(sndInfo);
             }
+
+            // Check for cancellation one last time before completion.
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException)
         {
@@ -110,12 +115,14 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
             foreach (SoundInfo sndInfo in this)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
                 itemStartPosition = stream.Position;
                 itemIndex++;
                 await ((IRawSerializable)sndInfo).SerializeAsync(stream, cancellationToken).ConfigureAwait(false);
             }
 
-            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            // Check for cancellation one last time before completion.
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException)
         {

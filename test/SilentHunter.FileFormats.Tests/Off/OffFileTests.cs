@@ -1,4 +1,5 @@
-﻿using System.Drawing;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Drawing;
 using SilentHunter.Testing.IO;
 
 namespace SilentHunter.FileFormats.Off;
@@ -47,7 +48,8 @@ public class OffFileTests
     }
 
     [Fact]
-    public async Task LoadAsync_should_cancel_during_async_read_without_wrapping_cancellation()
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task LoadAsync_should_cancel_during_read_without_wrapping_cancellation()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
         using var stream = new CancellationAfterFirstIoStream(OffFileSingleCharData, cancellationTokenSource);
@@ -60,6 +62,38 @@ public class OffFileTests
     }
 
     [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task LoadAsync_should_cancel_during_empty_header_read_without_clearing_items()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(new byte[12], cancellationTokenSource);
+        var existingCharacter = new OffCharacter { Character = 'B' };
+        _sut.Add(existingCharacter);
+
+        // Act
+        Func<Task> action = () => _sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+        _sut.Should().ContainSingle().Which.Should().BeSameAs(existingCharacter);
+    }
+
+    [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task LoadAsync_should_cancel_when_the_last_character_read_completes()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAtStreamEndStream(OffFileSingleCharData, cancellationTokenSource);
+
+        // Act
+        Func<Task> action = () => _sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
     public async Task LoadAsync_should_honor_pre_cancelled_token_without_clearing_items()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
@@ -78,10 +112,11 @@ public class OffFileTests
     }
 
     [Fact]
-    public async Task SaveAsync_should_cancel_during_async_write_without_wrapping_cancellation()
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task SaveAsync_should_cancel_during_synchronous_write_without_wrapping_cancellation()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
-        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource);
+        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource, cancelOnSynchronousIo: true);
         _sut.Add(OffFileSingleChar);
 
         // Act
@@ -92,6 +127,7 @@ public class OffFileTests
     }
 
     [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
     public async Task SaveAsync_should_honor_pre_cancelled_token_without_writing()
     {
         using var cancellationTokenSource = new CancellationTokenSource();

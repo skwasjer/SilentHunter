@@ -3,7 +3,7 @@ namespace SilentHunter.FileFormats.IO;
 
 internal static class StreamExtensions
 {
-    public static async ValueTask ReadExactlyAsync(this Stream stream, byte[] buffer, int count, CancellationToken cancellationToken = default)
+    public static ValueTask ReadExactlyAsync(this Stream stream, byte[] buffer, int count, CancellationToken cancellationToken = default)
     {
         if (stream is null)
         {
@@ -20,6 +20,17 @@ internal static class StreamExtensions
             throw new ArgumentOutOfRangeException(nameof(count));
         }
 
+        if (count == 0)
+        {
+            return default;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return ReadExactlyAsyncCore(stream, buffer, count, cancellationToken);
+    }
+
+    private static async ValueTask ReadExactlyAsyncCore(Stream stream, byte[] buffer, int count, CancellationToken cancellationToken)
+    {
         int totalBytesRead = 0;
         while (totalBytesRead < count)
         {

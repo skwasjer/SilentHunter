@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -62,20 +61,21 @@ public sealed class IndexChunk : DatChunk
     }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using (var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true))
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using (var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true))
         {
             var entries = new List<Entry>();
 
             int indexItems = (int)(stream.Length - stream.Position) / Entry.Size;
             for (int i = 0; i < indexItems; i++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 entries.Add(new Entry
                 {
-                    Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false),
-                    FileOffset = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false),
+                    Id = reader.ReadUInt64(),
+                    FileOffset = reader.ReadInt32(),
                 });
             }
 
@@ -88,21 +88,24 @@ public sealed class IndexChunk : DatChunk
             stream.Position = stream.Length;
         }
 
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
         Rebuild();
 
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
         foreach (Entry entry in Entries)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await writer.WriteUInt64Async(entry.Id, cancellationToken).ConfigureAwait(false);
-            await writer.WriteInt32Async(entry.FileOffset, cancellationToken).ConfigureAwait(false);
+            writer.Write(entry.Id);
+            writer.Write(entry.FileOffset);
         }
+
+        return Task.CompletedTask;
     }
 }

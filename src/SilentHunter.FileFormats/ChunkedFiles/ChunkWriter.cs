@@ -1,6 +1,5 @@
 ﻿using System.Text;
 using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
@@ -13,7 +12,8 @@ public class ChunkWriter<TMagic, TChunk> : IDisposable
     where TMagic : struct
     where TChunk : IChunk
 {
-    private AsyncBinaryWriter _writer;
+    private BinaryWriter _writer;
+    private Stream _baseStream;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ChunkWriter{TMagic,TChunk}" />.
@@ -27,7 +27,8 @@ public class ChunkWriter<TMagic, TChunk> : IDisposable
             throw new ArgumentNullException(nameof(stream));
         }
 
-        _writer = new AsyncBinaryWriter(stream, Encoding.Default, leaveOpen);
+        _baseStream = stream;
+        _writer = new BinaryWriter(_baseStream, Encoding.Default, leaveOpen);
     }
 
     /// <summary>
@@ -52,8 +53,15 @@ public class ChunkWriter<TMagic, TChunk> : IDisposable
         if (disposing)
         {
             // Dispose managed.
-            _writer?.Dispose();
-            _writer = null;
+            try
+            {
+                _writer?.Dispose();
+            }
+            finally
+            {
+                _writer = null;
+                _baseStream = null;
+            }
         }
         // Dispose unmanaged.
 
@@ -81,22 +89,35 @@ public class ChunkWriter<TMagic, TChunk> : IDisposable
     /// <summary>
     /// Gets the underlying stream.
     /// </summary>
-    public virtual Stream BaseStream { get => _writer.BaseStream; }
+    public virtual Stream BaseStream { get => _baseStream; }
+
 
     /// <summary>
     /// Writes the magic to the stream asynchronously.
     /// </summary>
     /// <param name="magic">The magic.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    public virtual async Task WriteMagicAsync(TMagic magic, CancellationToken cancellationToken = default)
+    public virtual Task WriteMagicAsync(TMagic magic, CancellationToken cancellationToken = default)
     {
         if (IsDisposed)
         {
-            throw new ObjectDisposedException(GetType().Name);
+            return Task.FromException(new ObjectDisposedException(GetType().Name));
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        await _writer.WriteStructAsync(magic, cancellationToken).ConfigureAwait(false);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
+
+        try
+        {
+            _writer.WriteStruct(magic);
+            return Task.CompletedTask;
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException(ex);
+        }
     }
 
     /// <summary>
@@ -114,7 +135,7 @@ public class ChunkWriter<TMagic, TChunk> : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
 
         chunk.FileOffset = BaseStream.Position;
-        await WriteMagicAsync((TMagic)chunk.Magic, cancellationToken).ConfigureAwait(false);
-        await chunk.SerializeAsync(BaseStream, cancellationToken).ConfigureAwait(false);
+        _writer.WriteStruct((TMagic)chunk.Magic);
+        await chunk.SerializeAsync(_baseStream, cancellationToken).ConfigureAwait(false);
     }
 }

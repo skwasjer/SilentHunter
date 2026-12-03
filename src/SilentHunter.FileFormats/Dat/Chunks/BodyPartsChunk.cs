@@ -1,5 +1,4 @@
 ﻿using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -45,34 +44,40 @@ public sealed class BodyPartsChunk : DatChunk
     public override bool SupportsId { get => true; }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        Id = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false); // Read an id as an uint.
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+
+        Id = reader.ReadUInt32(); // Read an id as an uint.
 
         Parts.Clear();
 
-        int partCount = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        int partCount = reader.ReadInt32();
         for (int i = 0; i < partCount; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            Parts.Add(await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false));
+            Parts.Add(reader.ReadNullTerminatedString());
         }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await writer.WriteUInt32Async((uint)Id, cancellationToken).ConfigureAwait(false); // Write an id as an uint.
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        await writer.WriteInt32Async(Parts.Count, cancellationToken).ConfigureAwait(false);
+        writer.Write((uint)Id); // Write an id as an uint.
+
+        writer.Write(Parts.Count);
         foreach (string partName in Parts)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await writer.WriteNullTerminatedStringAsync(partName, cancellationToken).ConfigureAwait(false);
+            writer.WriteNullTerminatedString(partName);
         }
+
+        return Task.CompletedTask;
     }
 }

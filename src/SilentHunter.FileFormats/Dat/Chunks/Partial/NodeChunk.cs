@@ -156,19 +156,21 @@ public sealed class NodeChunk : DatChunk
     public override bool SupportsParentId { get => true; }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var regionStream = stream as RegionStream;
 
         UnknownData.Clear();
 
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
-        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
-        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
-        ModelId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        Id = reader.ReadUInt64();
+        ParentId = reader.ReadUInt64();
+        ModelId = reader.ReadUInt64();
 
-        await ReadUnknownDataAsync(reader, (r, ct) => r.ReadByteAsync(ct), "The byte just before the 'Visibility' byte. No idea what it means. Values found: 1, 2, 128, 64, possibly others.", cancellationToken).ConfigureAwait(false);
+        ReadUnknownData(reader, r => r.ReadByte(), "The byte just before the 'Visibility' byte. No idea what it means. Values found: 1, 2, 128, 64, possibly others.");
 
 #if DEBUG
         // Data\Library\Characters\SECONDARY.dat
@@ -187,27 +189,26 @@ public sealed class NodeChunk : DatChunk
         // 	Unknown1: 64
 #endif
 
-        Visible = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false) > 0;
-        Translation = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
-        Rotation = await reader.ReadStructAsync<Vector3>(cancellationToken).ConfigureAwait(false);
+        Visible = reader.ReadByte() > 0;
+        Translation = reader.ReadStruct<Vector3>();
+        Rotation = reader.ReadStruct<Vector3>();
 
         Materials.Clear();
 
         // Read material id's that apply to this node.
-        int count = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        int count = reader.ReadInt32();
         if (count > 0) // If 0, then we are at end of chunk...
         {
             for (int i = 0; i < count; i++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 // Read material id...
-                Materials.Add(await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false));
+                Materials.Add(reader.ReadUInt64());
             }
         }
         else
         {
             // No materials linked. We should now have a uint64 of 0.
-            ulong expectZero = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+            ulong expectZero = reader.ReadUInt64();
             // However, some mods are broken in that they do list a material id here (even though count was 0).
             // To fix this problem we simply store the material, upon next save it will be serialized correctly.
             if (expectZero != 0)
@@ -227,16 +228,16 @@ public sealed class NodeChunk : DatChunk
 
                 var light = new Light
                 {
-                    Reserved0 = await reader.ReadUInt32Async(cancellationToken).ConfigureAwait(false),
-                    Type = await reader.ReadStructAsync<LightType>(cancellationToken).ConfigureAwait(false),
+                    Reserved0 = reader.ReadUInt32(),
+                    Type = reader.ReadStruct<LightType>(),
 
                     // Ignore alpha component.
-                    Color = Color.FromArgb(byte.MaxValue, await reader.ReadStructAsync<Color>(cancellationToken).ConfigureAwait(false)),
-                    Attenuation = await reader.ReadSingleAsync(cancellationToken).ConfigureAwait(false)
+                    Color = Color.FromArgb(byte.MaxValue, reader.ReadStruct<Color>()),
+                    Attenuation = reader.ReadSingle()
                 };
 
                 // Omni lights have an additional float value.
-                light.Radius = light.Type == LightType.Omni ? await reader.ReadSingleAsync(cancellationToken).ConfigureAwait(false) : 0;
+                light.Radius = light.Type == LightType.Omni ? reader.ReadSingle() : 0;
 
                 Light = light;
 
@@ -244,7 +245,7 @@ public sealed class NodeChunk : DatChunk
 
             case 3:
                 // Interior node.
-                Interior = await reader.ReadStructAsync<Interior>(cancellationToken).ConfigureAwait(false);
+                Interior = reader.ReadStruct<Interior>();
 
                 Debug.Assert(_interior.Reserved0 == 0, "Expected 0.");
                 Debug.Assert(_interior.Reserved1 == byte.MinValue, "Expected 0.");
@@ -254,7 +255,7 @@ public sealed class NodeChunk : DatChunk
 
             case 100:
                 // Some chunks with this sub type seem to have a size specifier, followed by an int-array of data. The 'size' seems to match the number of vertices of a linked model, and is related to animation.
-                int size = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+                int size = reader.ReadInt32();
                 if (size > 0)
                 {
                     PushUnknownData(basePos,
@@ -265,8 +266,7 @@ public sealed class NodeChunk : DatChunk
                     int[] remainingIntData = new int[size];
                     for (int i = 0; i < size; i++)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        remainingIntData[i] = await reader.ReadInt32Async(cancellationToken).ConfigureAwait(false);
+                        remainingIntData[i] = reader.ReadInt32();
                     }
 
                     PushUnknownData(basePos + 4,
@@ -283,76 +283,80 @@ public sealed class NodeChunk : DatChunk
 
                 break;
         }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
-        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
-        await writer.WriteUInt64Async(ModelId, cancellationToken).ConfigureAwait(false);
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
-        await writer.WriteStructAsync(UnknownData[0].Data, cancellationToken).ConfigureAwait(false);
-        await writer.WriteByteAsync(Visible ? (byte)1 : byte.MinValue, cancellationToken).ConfigureAwait(false);
+        writer.Write(Id);
+        writer.Write(ParentId);
+        writer.Write(ModelId);
 
-        await writer.WriteStructAsync(_translation, cancellationToken).ConfigureAwait(false);
-        await writer.WriteStructAsync(_rotation, cancellationToken).ConfigureAwait(false);
+        writer.WriteStruct(UnknownData[0].Data);
+        writer.Write(Visible ? (byte)1 : byte.MinValue);
 
-        await writer.WriteInt32Async(Materials.Count, cancellationToken).ConfigureAwait(false);
+        writer.WriteStruct(_translation);
+        writer.WriteStruct(_rotation);
+
+        writer.Write(Materials.Count);
         if (Materials.Count > 0)
         {
             foreach (ulong matId in Materials)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                await writer.WriteUInt64Async(matId, cancellationToken).ConfigureAwait(false);
+                writer.Write(matId);
             }
         }
         else
         {
-            await writer.WriteUInt64Async(ulong.MinValue, cancellationToken).ConfigureAwait(false);
+            writer.Write(ulong.MinValue);
         }
 
         switch (SubType)
         {
             // Interiors. Light...
             case 2:
-                await writer.WriteUInt32Async(Light.Reserved0, cancellationToken).ConfigureAwait(false);
+                writer.Write(Light.Reserved0);
 
-                await writer.WriteStructAsync(Light.Type, cancellationToken).ConfigureAwait(false);
+                writer.WriteStruct(Light.Type);
                 // Ignore alpha component.
-                await writer.WriteStructAsync(Color.FromArgb(byte.MinValue, Light.Color), cancellationToken).ConfigureAwait(false);
-                await writer.WriteSingleAsync(Light.Attenuation, cancellationToken).ConfigureAwait(false);
+                writer.WriteStruct(Color.FromArgb(byte.MinValue, Light.Color));
+                writer.Write(Light.Attenuation);
                 if (Light.Type == LightType.Omni)
                 {
-                    await writer.WriteSingleAsync(Light.Radius, cancellationToken).ConfigureAwait(false);
+                    writer.Write(Light.Radius);
                 }
 
                 break;
 
             // Interior first node... ?
             case 3:
-                await writer.WriteStructAsync(Interior, cancellationToken).ConfigureAwait(false);
+                writer.WriteStruct(Interior);
                 break;
 
             case 100:
                 if (UnknownData.Count > 1)
                 {
                     int[] remainingIntData = (int[])UnknownData[2].Data;
-                    await writer.WriteInt32Async(remainingIntData.Length, cancellationToken).ConfigureAwait(false);
+                    writer.Write(remainingIntData.Length);
                     foreach (int t in remainingIntData)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        await writer.WriteInt32Async(t, cancellationToken).ConfigureAwait(false);
+                        writer.Write(t);
                     }
                 }
                 else
                 {
-                    await writer.WriteInt32Async(0, cancellationToken).ConfigureAwait(false);
+                    writer.Write(0);
                 }
 
                 break;
         }
+
+        return Task.CompletedTask;
     }
 }

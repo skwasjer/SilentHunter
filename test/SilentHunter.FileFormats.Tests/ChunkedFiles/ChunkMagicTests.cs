@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using SilentHunter.Testing.IO;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
@@ -76,5 +77,50 @@ public sealed class ChunkMagicTests
         // Assert
         await writeMagic.Should().ThrowAsync<OperationCanceledException>();
         writeStream.Length.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChunkReader_dispose_should_respect_leaveOpen(bool leaveOpen)
+    {
+        using var stream = new MemoryStream([0x34, 0x12]);
+        var reader = new ChunkReader<short, IChunk>(stream, Substitute.For<IChunkResolver>(), Substitute.For<IChunkActivator>(), leaveOpen);
+
+        // Act
+        reader.Dispose();
+
+        // Assert
+        stream.CanRead.Should().Be(leaveOpen);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChunkWriter_dispose_should_respect_leaveOpen(bool leaveOpen)
+    {
+        using var stream = new MemoryStream();
+        var writer = new ChunkWriter<short, IChunk>(stream, leaveOpen);
+
+        // Act
+        writer.Dispose();
+
+        // Assert
+        stream.CanWrite.Should().Be(leaveOpen);
+    }
+
+    [Fact]
+    public async Task ChunkWriter_dispose_should_flush_target_synchronously()
+    {
+        using var stream = new FlushCountingStream();
+        var writer = new ChunkWriter<short, IChunk>(stream, leaveOpen: true);
+        await writer.WriteMagicAsync(0x1234, TestContext.Current.CancellationToken);
+
+        // Act
+        writer.Dispose();
+
+        // Assert
+        stream.SynchronousFlushCallCount.Should().BeGreaterThan(0);
+        stream.AsynchronousFlushCallCount.Should().Be(0);
     }
 }

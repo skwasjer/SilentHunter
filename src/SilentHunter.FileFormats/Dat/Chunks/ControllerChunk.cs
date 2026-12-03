@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -34,22 +33,24 @@ public sealed class ControllerChunk : DatChunk
     public override bool SupportsParentId { get => true; }
 
     /// <inheritdoc />
-    protected override async Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var reader = new AsyncBinaryReader(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var reader = new BinaryReader(stream, FileEncoding.Default, leaveOpen: true);
 
         // Read id and parent id.
-        Id = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
-        ParentId = await reader.ReadUInt64Async(cancellationToken).ConfigureAwait(false);
+        Id = reader.ReadUInt64();
+        ParentId = reader.ReadUInt64();
 
         // Skip byte.
-        byte alwaysZero = await reader.ReadByteAsync(cancellationToken).ConfigureAwait(false);
+        byte alwaysZero = reader.ReadByte();
         Debug.Assert(alwaysZero == byte.MinValue, "Controllers: expecting byte=0.");
 
         // The rest of the stream holds the name + terminating zero.
         if (stream.Length > stream.Position)
         {
-            Name = await reader.ReadNullTerminatedStringAsync(cancellationToken).ConfigureAwait(false);
+            Name = reader.ReadNullTerminatedString();
 
             // Some files contain more data, problem seen mainly in some mods due to hex editing likely. Chunk will be correctly serialized upon next save.
             if (stream.Length > stream.Position)
@@ -57,24 +58,30 @@ public sealed class ControllerChunk : DatChunk
                 stream.Position = stream.Length;
             }
         }
+
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
+    protected override Task SerializeAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var writer = new AsyncBinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var writer = new BinaryWriter(stream, FileEncoding.Default, leaveOpen: true);
 
         // Write id and parent id.
-        await writer.WriteUInt64Async(Id, cancellationToken).ConfigureAwait(false);
-        await writer.WriteUInt64Async(ParentId, cancellationToken).ConfigureAwait(false);
+        writer.Write(Id);
+        writer.Write(ParentId);
 
         // Zero byte.
-        await writer.WriteByteAsync(byte.MinValue, cancellationToken).ConfigureAwait(false);
+        writer.Write(byte.MinValue);
 
         // Write name + terminating zero.
         if (Name is not null)
         {
-            await writer.WriteNullTerminatedStringAsync(Name, cancellationToken).ConfigureAwait(false);
+            writer.WriteNullTerminatedString(Name);
         }
+
+        return Task.CompletedTask;
     }
 }

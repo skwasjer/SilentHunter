@@ -42,15 +42,61 @@ public class DatFileIntegrationTests : IDisposable
         await datFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
 
         // Assert
-        datFile.Chunks
+        ControllerDataChunk[] controllerDataChunks = datFile.Chunks.OfType<ControllerDataChunk>().ToArray();
+        controllerDataChunks.Should().NotBeEmpty();
+        controllerDataChunks.Select(chunk => chunk.ControllerData)
             .Should()
-            .NotBeEmpty()
-            .And.Subject.OfType<ControllerDataChunk>()
-            .Select(cd => cd.ControllerData)
-            .Should()
-            .NotBeEmpty()
-            .And
-            .NotBeOfType<byte[]>("all controllers should deserialize properly");
+            .NotContain(data => data is byte[], "all controllers should deserialize properly");
+    }
+
+    [Fact]
+    public async Task Given_loaded_datFile_when_parsed_controllers_are_saved_and_reloaded_should_remain_deserializable()
+    {
+        using DatFile sourceDatFile = _fileFactory.CreateFile<DatFile>();
+        using DatFile reloadedDatFile = _fileFactory.CreateFile<DatFile>();
+        await sourceDatFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
+
+        object[] originalControllers = sourceDatFile.Chunks
+            .OfType<ControllerDataChunk>()
+            .Select(chunk => chunk.ControllerData)
+            .ToArray();
+        var originalControllerPayloads = new List<byte[]>();
+        foreach (ControllerDataChunk controllerDataChunk in sourceDatFile.Chunks.OfType<ControllerDataChunk>())
+        {
+            using var directStream = new MemoryStream();
+            await controllerDataChunk.SerializeAsync(directStream, false, TestContext.Current.CancellationToken);
+            using var repeatedDirectStream = new MemoryStream();
+            await controllerDataChunk.SerializeAsync(repeatedDirectStream, false, TestContext.Current.CancellationToken);
+            repeatedDirectStream.ToArray().Should().Equal(directStream.ToArray(), $"serializing controller {controllerDataChunk.ControllerName} repeatedly should be stable");
+            originalControllerPayloads.Add(directStream.ToArray());
+        }
+
+        using var stream = new MemoryStream();
+        await sourceDatFile.SaveAsync(stream, TestContext.Current.CancellationToken);
+        stream.Position = 0;
+
+        // Act
+        await reloadedDatFile.LoadAsync(stream, TestContext.Current.CancellationToken);
+        ControllerDataChunk[] reloadedControllerChunks = reloadedDatFile.Chunks
+            .OfType<ControllerDataChunk>()
+            .ToArray();
+        object[] reloadedControllers = reloadedControllerChunks.Select(chunk => chunk.ControllerData).ToArray();
+        string[] fallbackControllers = reloadedControllerChunks
+            .Where(chunk => chunk.ControllerData is byte[])
+            .Select(chunk => $"{reloadedDatFile.Chunks.OfType<ControllerChunk>().LastOrDefault(controller => controller.Id == chunk.ParentId)?.Name ?? "<unknown>"} (subtype {chunk.SubType})")
+            .ToArray();
+
+        // Assert
+        reloadedControllers.Should().NotBeEmpty();
+        fallbackControllers.Should().BeEmpty();
+        reloadedControllers.Select(data => data.GetType()).Should().Equal(originalControllers.Select(data => data.GetType()));
+        reloadedControllerChunks.Should().HaveCount(originalControllerPayloads.Count);
+        for (int index = 0; index < reloadedControllerChunks.Length; index++)
+        {
+            using var reloadedControllerStream = new MemoryStream();
+            await reloadedControllerChunks[index].SerializeAsync(reloadedControllerStream, false, TestContext.Current.CancellationToken);
+            reloadedControllerStream.ToArray().Should().Equal(originalControllerPayloads[index]);
+        }
     }
 
     [Fact]
@@ -60,6 +106,7 @@ public class DatFileIntegrationTests : IDisposable
         using DatFile targetDatFile = _fileFactory.CreateFile<DatFile>();
 
         await sourceDatFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
+        DatChunk sourceModelChunk = sourceDatFile.Chunks[96];
 
         using (var ms = new MemoryStream())
         {
@@ -69,6 +116,11 @@ public class DatFileIntegrationTests : IDisposable
             // Act
             await targetDatFile.LoadAsync(ms, TestContext.Current.CancellationToken);
         }
+
+        ModelChunk sourceNormalsModel = sourceModelChunk.Should().BeOfType<ModelChunk>().Subject;
+        ModelChunk reloadedNormalsModel = targetDatFile.Chunks[96].Should().BeOfType<ModelChunk>().Subject;
+        sourceNormalsModel.Normals.Should().HaveCount(1_338);
+        reloadedNormalsModel.Normals.Should().Equal(sourceNormalsModel.Normals);
 
         // Assert
         targetDatFile.Chunks.Should()
@@ -107,6 +159,44 @@ public class DatFileIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task DatChunk_clone_should_roundtrip_chunk_data()
+    {
+        using DatFile datFile = _fileFactory.CreateFile<DatFile>();
+        await datFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
+
+        AuthorInfoChunk original = datFile.Chunks.OfType<AuthorInfoChunk>().Single();
+
+        // Act
+        var clone = (AuthorInfoChunk)original.Clone();
+
+        // Assert
+        clone.Author.Should().Be(original.Author);
+        clone.Description.Should().Be(original.Description);
+    }
+
+    [Fact]
+    public async Task LoadAsync_and_SaveAsync_should_leave_caller_streams_open()
+    {
+        using DatFile datFile = _fileFactory.CreateFile<DatFile>();
+        using var source = new MemoryStream(_datFileStream.ToArray());
+
+        // Act
+        await datFile.LoadAsync(source, TestContext.Current.CancellationToken);
+
+        // Assert
+        source.CanRead.Should().BeTrue();
+
+        using var target = new MemoryStream();
+
+        // Act
+        await datFile.SaveAsync(target, TestContext.Current.CancellationToken);
+
+        // Assert
+        target.CanWrite.Should().BeTrue();
+        target.Length.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
     public async Task LoadAsync_should_clear_items_before_loading()
     {
         using DatFile sut = _fileFactory.CreateFile<DatFile>();
@@ -134,6 +224,25 @@ public class DatFileIntegrationTests : IDisposable
     {
         using var cancellationTokenSource = new CancellationTokenSource();
         using var stream = new CancellationAfterFirstIoStream(_datFileStream.ToArray(), cancellationTokenSource);
+        using DatFile sut = _fileFactory.CreateFile<DatFile>();
+
+        // Act
+        Func<Task> action = () => sut.LoadAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task LoadAsync_should_cancel_when_end_of_stream_is_observed()
+    {
+        using DatFile source = _fileFactory.CreateFile<DatFile>();
+        using var serialized = new MemoryStream();
+        await source.SaveAsync(serialized, TestContext.Current.CancellationToken);
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAtStreamEndStream(serialized.ToArray(), cancellationTokenSource, cancelOnEndCheck: true, cancelOnReadEnd: false);
         using DatFile sut = _fileFactory.CreateFile<DatFile>();
 
         // Act
@@ -186,10 +295,27 @@ public class DatFileIntegrationTests : IDisposable
 
     [Fact]
     [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
-    public async Task SaveAsync_should_cancel_during_async_write_without_wrapping_cancellation()
+    public async Task SaveAsync_should_write_synchronously_with_factory_buffering_disabled()
     {
         using var cancellationTokenSource = new CancellationTokenSource();
         using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource);
+        using DatFile sut = _fileFactory.CreateFile<DatFile>();
+
+        // Act
+        Func<Task> action = () => sut.SaveAsync(stream, cancellationTokenSource.Token);
+
+        // Assert
+        await action.Should().NotThrowAsync();
+        cancellationTokenSource.IsCancellationRequested.Should().BeFalse();
+        stream.Length.Should().Be(12);
+    }
+
+    [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
+    public async Task SaveAsync_should_cancel_when_the_last_write_completes()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        using var stream = new CancellationAfterFirstIoStream(cancellationTokenSource, cancelOnSynchronousIo: true);
         using DatFile sut = _fileFactory.CreateFile<DatFile>();
 
         // Act

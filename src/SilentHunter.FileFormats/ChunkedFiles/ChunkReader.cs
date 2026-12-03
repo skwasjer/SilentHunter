@@ -15,7 +15,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
 {
     private readonly IChunkActivator _chunkActivator;
     private readonly IChunkResolver _chunkResolver;
-    private AsyncBinaryReader _reader;
+    private BinaryReader _reader;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ChunkReader{TMagic,TChunk}" />.
@@ -31,7 +31,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
             throw new ArgumentNullException(nameof(stream));
         }
 
-        _reader = new AsyncBinaryReader(stream, Encoding.Default, leaveOpen);
+        _reader = new BinaryReader(stream, Encoding.Default, leaveOpen);
         _chunkResolver = chunkResolver ?? throw new ArgumentNullException(nameof(chunkResolver));
         _chunkActivator = chunkActivator ?? throw new ArgumentNullException(nameof(chunkActivator));
     }
@@ -90,7 +90,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The magic value.</returns>
-    public virtual async Task<TMagic> ReadMagicAsync(CancellationToken cancellationToken = default)
+    public virtual Task<TMagic> ReadMagicAsync(CancellationToken cancellationToken = default)
     {
         if (IsDisposed)
         {
@@ -98,7 +98,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await _reader.ReadStructAsync<TMagic>(cancellationToken).ConfigureAwait(false);
+        return Task.FromResult(_reader.ReadStruct<TMagic>());
     }
 
     /// <summary>
