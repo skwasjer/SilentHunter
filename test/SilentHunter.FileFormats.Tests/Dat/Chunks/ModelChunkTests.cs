@@ -121,6 +121,27 @@ public class ModelChunkTests
         stream.Position.Should().Be(0);
     }
 
+    [Fact]
+    public async Task DeserializeAsync_should_clear_normals_when_reused_for_model_without_normals()
+    {
+        using var stream = new MemoryStream();
+        await GetPopulatedModelChunk(withNormals: true).SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        var chunk = new ModelChunk();
+        stream.Position = 0;
+        await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+        chunk.Normals.Should().NotBeEmpty();
+
+        stream.SetLength(0);
+        await GetPopulatedModelChunk(withNormals: false).SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        stream.Position = 0;
+
+        // Act
+        await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+
+        // Assert
+        chunk.Normals.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

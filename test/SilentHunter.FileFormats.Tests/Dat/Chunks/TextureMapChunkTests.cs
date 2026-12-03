@@ -118,6 +118,28 @@ public class TextureMapChunkTests
     }
 
     [Fact]
+    public async Task DeserializeAsync_should_clear_texture_when_reused_for_chunk_without_texture()
+    {
+        var chunk = new TextureMapChunk { Texture = "previous texture" };
+        using var stream = new MemoryStream();
+        await chunk.SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        stream.Position = 0;
+        await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+        chunk.Texture.Should().Be("previous texture");
+
+        stream.SetLength(0);
+        await new TextureMapChunk().SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        stream.SetLength(stream.Length - 1);
+        stream.Position = 0;
+
+        // Act
+        await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+
+        // Assert
+        chunk.Texture.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Given_stream_contains_more_data_than_chunk_needs_should_advance_to_end()
     {
         var chunk = new TextureMapChunk();
