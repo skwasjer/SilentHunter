@@ -166,6 +166,111 @@ public class ModelChunkTests
         ms.Should().BeEof();
     }
 
+    [Fact]
+    public async Task SerializeAsync_should_preserve_reordered_uv_maps_when_round_tripped()
+    {
+        var chunk = new ModelChunk
+        {
+            Vertices = [new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0)],
+            VertexIndices = [0, 1, 2],
+            MaterialIndices = [0],
+            TextureCoordinates = [],
+            TextureIndices =
+            [
+                new UvMap(7, [2, 1, 0]),
+                new UvMap(1, [0, 1, 2]),
+                new UvMap(4, [1, 2, 0]),
+                new UvMap(2, [2, 0, 1])
+            ]
+        };
+        using var stream = new MemoryStream();
+
+        // Act
+        await chunk.SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        stream.Position = 0;
+        var deserializedChunk = new ModelChunk();
+        await deserializedChunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+
+        // Assert
+        deserializedChunk.TextureIndices.Select(map => map.Channel).Should().Equal(1, 7, 4, 2);
+        deserializedChunk.TextureIndices.Single(map => map.Channel == 1).TextureIndices.Should().Equal(0, 1, 2);
+        deserializedChunk.TextureIndices.Single(map => map.Channel == 7).TextureIndices.Should().Equal(2, 1, 0);
+        deserializedChunk.TextureIndices.Single(map => map.Channel == 4).TextureIndices.Should().Equal(1, 2, 0);
+        deserializedChunk.TextureIndices.Single(map => map.Channel == 2).TextureIndices.Should().Equal(2, 0, 1);
+        stream.Should().BeEof();
+    }
+
+    [Fact]
+    public async Task SerializeAsync_should_use_first_uv_map_when_primary_channel_is_absent()
+    {
+        var chunk = new ModelChunk
+        {
+            Id = 0x1122334455667788,
+            Vertices = [new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0)],
+            VertexIndices = [0, 1, 2],
+            MaterialIndices = [0],
+            TextureCoordinates = [],
+            TextureIndices =
+            [
+                new UvMap(2, [2, 1, 0]),
+                new UvMap(3, [0, 2, 1]),
+                new UvMap(4, [1, 2, 0])
+            ]
+        };
+        using var stream = new MemoryStream();
+
+        // Act
+        await chunk.SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+
+        using var expectedStream = new MemoryStream();
+        using (var writer = new BinaryWriter(expectedStream, FileEncoding.Default, leaveOpen: true))
+        {
+            writer.Write(chunk.Id);
+            writer.Write((byte)chunk.Type);
+            writer.Write(3);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(1f);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(1f);
+            writer.Write(0f);
+            writer.Write(1);
+            writer.Write((ushort)0);
+            writer.Write((ushort)1);
+            writer.Write((ushort)2);
+            writer.Write((ushort)2);
+            writer.Write((ushort)1);
+            writer.Write((ushort)0);
+            writer.Write((byte)0);
+            writer.Write(0);
+            writer.Write(new byte[] { 0x54, 0x4D, 0x41, 0x50 });
+            writer.Write((byte)2);
+            writer.Write((byte)3);
+            writer.Write((ushort)0);
+            writer.Write((ushort)2);
+            writer.Write((ushort)1);
+            writer.Write((byte)4);
+            writer.Write((ushort)1);
+            writer.Write((ushort)2);
+            writer.Write((ushort)0);
+        }
+
+        stream.ToArray().Should().Equal(expectedStream.ToArray());
+        stream.Position = 0;
+        var deserializedChunk = new ModelChunk();
+        await deserializedChunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+
+        // Assert
+        deserializedChunk.TextureIndices.Select(map => map.Channel).Should().Equal(1, 3, 4);
+        deserializedChunk.TextureIndices[0].TextureIndices.Should().Equal(2, 1, 0);
+        deserializedChunk.TextureIndices[1].TextureIndices.Should().Equal(0, 2, 1);
+        deserializedChunk.TextureIndices[2].TextureIndices.Should().Equal(1, 2, 0);
+        stream.Should().BeEof();
+    }
+
     [Theory]
     [InlineData("ModelWithNormals.chunkdata")]
     [InlineData("Model.chunkdata")]
@@ -184,7 +289,7 @@ public class ModelChunkTests
         await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
 
         // Assert
-        ms.ToArray().Should().BeEquivalentTo(rawChunkData);
+        ms.ToArray().Should().Equal(rawChunkData);
     }
 
     /// <summary>
