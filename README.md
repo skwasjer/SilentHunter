@@ -151,12 +151,12 @@ PR's are welcome. Please rebase before submitting, provide test coverage, and en
 
 ### Target Frameworks
 - .NET Standard 2.0
-- .NET 4.7.2
+- .NET 4.8
 
 ### Build requirements
 - Visual Studio 2026
 - .NET 10
-- .NET 4.7.2 targetting pack
+- .NET 4.8 targeting pack
 
 ### Useful info
 

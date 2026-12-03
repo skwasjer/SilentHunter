@@ -10,7 +10,7 @@ public class EnvironmentUtilitiesTests
 
         // Assert
 #if NETFRAMEWORK
-        targetFramework.Should().Be("net472");
+        targetFramework.Should().Be("net48");
 #else
         targetFramework.Should().Be("netcoreapp10.0");
 #endif

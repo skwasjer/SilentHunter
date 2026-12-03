@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net10.0;net472</TargetFrameworks>
+    <TargetFrameworks>net10.0;net48</TargetFrameworks>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>SilentHunter.FileFormats</RootNamespace>
   </PropertyGroup>
