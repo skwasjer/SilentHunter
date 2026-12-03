@@ -168,7 +168,7 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
         // Diffuse color and opacity.
         clr = await reader.ReadStructAsync<Color>(cancellationToken).ConfigureAwait(false);
         Diffuse = Color.FromArgb(byte.MaxValue, clr);
-        Opacity = Diffuse.A; // Opacity is in alpha component
+        Opacity = clr.A; // Opacity is in alpha component
 
         // Specular color and mode.
         clr = await reader.ReadStructAsync<Color>(cancellationToken).ConfigureAwait(false);

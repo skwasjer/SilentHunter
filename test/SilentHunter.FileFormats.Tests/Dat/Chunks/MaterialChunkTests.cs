@@ -84,6 +84,20 @@ public class MaterialChunkTests
         ms.ToArray().Should().BeEquivalentTo(expectedRawData);
     }
 
+    [Fact]
+    public async Task Given_non_opaque_material_when_deserializing_should_preserve_opacity()
+    {
+        var chunk = new MaterialChunk { Opacity = 0x32 };
+        using var stream = new MemoryStream();
+        await chunk.SerializeAsync(stream, false, TestContext.Current.CancellationToken);
+        stream.Position = 0;
+
+        var deserializedChunk = new MaterialChunk();
+        await deserializedChunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
+
+        deserializedChunk.Opacity.Should().Be(chunk.Opacity);
+    }
+
     /// <summary>
     /// Asserts proper serialize/deserialize behavior with regards to normal/extended materials.
     /// </summary>
