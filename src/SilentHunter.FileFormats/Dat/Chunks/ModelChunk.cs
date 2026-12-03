@@ -222,14 +222,16 @@ public sealed class ModelChunk : DatChunk
 
         writer.WriteStruct(Type);
 
-        UvMap uvMap = TextureIndices.Any(ti => ti.Channel == PrimaryChannelIndex)
-            ? TextureIndices.First(ti => ti.Channel == PrimaryChannelIndex)
-            : TextureIndices.First();
+        // Pick the primary map to write with the mesh. If no map exists for the primary channel, use the first map.
+        int primaryMapIndex = TextureIndices.IndexOf(map => map.Channel == PrimaryChannelIndex);
+        primaryMapIndex = primaryMapIndex < 0 ? 0: primaryMapIndex;
+        UvMap uvMap = TextureIndices[primaryMapIndex];
+
         WriteMesh(writer, Vertices, VertexIndices, uvMap.TextureIndices ?? Array.Empty<ushort>(), MaterialIndices);
 
         WriteTextureCoordinates(writer, TextureCoordinates);
 
-        WriteUvMaps(writer, TextureIndices);
+        WriteUvMaps(writer, TextureIndices, primaryMapIndex);
 
         WriteNormals(writer, Normals);
         return Task.CompletedTask;
@@ -273,7 +275,7 @@ public sealed class ModelChunk : DatChunk
         }
     }
 
-    private static void WriteUvMaps(BinaryWriter writer, ICollection<UvMap> textureIndices)
+    private static void WriteUvMaps(BinaryWriter writer, IList<UvMap> textureIndices, int primaryMapIndex)
     {
         if (textureIndices is not { Count: > 1 })
         {
@@ -285,9 +287,16 @@ public sealed class ModelChunk : DatChunk
         // Write number of channels.
         writer.Write((byte)(textureIndices.Count - 1));
 
-        // Write indices for all channels except the first (since this channel is saved with SaveMesh).
-        foreach (UvMap uvMap in textureIndices.Skip(1))
+        // Write indices for all channels except the one saved with SaveMesh.
+        for (int i = 0; i < textureIndices.Count; i++)
         {
+            if (i == primaryMapIndex)
+            {
+                continue;
+            }
+
+            UvMap uvMap = textureIndices[i];
+
             // Write map channel index.
             writer.Write(uvMap.Channel);
             foreach (ushort index in uvMap.TextureIndices)
