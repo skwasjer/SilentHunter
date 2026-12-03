@@ -104,7 +104,7 @@ public class CompilerBuildCacheSerializerTests
             "test",
             "SilentHunter.Controllers",
 #if NETFRAMEWORK
-            "net472",
+            "net48",
 #else
             "netstandard2.0",
 #endif
