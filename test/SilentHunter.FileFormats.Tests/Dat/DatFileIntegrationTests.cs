@@ -83,7 +83,7 @@ public class DatFileIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task Given_loaded_datFile_when_saving_should_be_binary_equivalent()
+    public async Task Given_loaded_datFile_when_saving_should_preserve_exact_bytes()
     {
         using DatFile sourceDatFile = _fileFactory.CreateFile<DatFile>();
 
@@ -103,7 +103,7 @@ public class DatFileIntegrationTests : IDisposable
         byte[] sourceBytes = _datFileStream.ToArray();
         byte[] savedBytes = ms.ToArray();
 
-        savedBytes.Should().BeEquivalentTo(sourceBytes);
+        savedBytes.Should().Equal(sourceBytes);
     }
 
     [Fact]
