@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SilentHunter.FileFormats.Dat.Controllers;
 
 namespace SilentHunter.FileFormats.DependencyInjection;
@@ -35,7 +36,8 @@ public class ControllerConfigurer : IServiceCollectionProvider
     /// Loads controller types from specified <paramref name="controllerAssembly" />.
     /// </summary>
     /// <param name="controllerAssembly">The assembly to load controller types from.</param>
-    public SilentHunterParsersConfigurer FromAssembly(ControllerAssembly controllerAssembly)
+    public SilentHunterParsersConfigurer FromAssembly<T>(T controllerAssembly)
+        where T : IControllerAssembly
     {
         return FromAssembly(() => controllerAssembly);
     }
@@ -44,7 +46,8 @@ public class ControllerConfigurer : IServiceCollectionProvider
     /// Loads controller types from specified <paramref name="controllerAssembly" />.
     /// </summary>
     /// <param name="controllerAssembly">The assembly to load controller types from.</param>
-    public SilentHunterParsersConfigurer FromAssembly(Func<ControllerAssembly> controllerAssembly)
+    public SilentHunterParsersConfigurer FromAssembly<T>(Func<T> controllerAssembly)
+        where T : IControllerAssembly
     {
         return FromAssembly(_ => controllerAssembly());
     }
@@ -53,9 +56,14 @@ public class ControllerConfigurer : IServiceCollectionProvider
     /// Loads controller types from specified <paramref name="controllerAssembly" />.
     /// </summary>
     /// <param name="controllerAssembly">The assembly to load controller types from.</param>
-    public SilentHunterParsersConfigurer FromAssembly(Func<IServiceProvider, ControllerAssembly> controllerAssembly)
+    public SilentHunterParsersConfigurer FromAssembly<T>(Func<IServiceProvider, T> controllerAssembly)
+        where T : IControllerAssembly
     {
-        _serviceCollection.AddSingleton(controllerAssembly);
+        // TODO: eventually, remove the concrete registration.
+        _serviceCollection.TryAddSingleton(controllerAssembly);
+
+        _serviceCollection.TryAddSingleton<IControllerAssembly>(s => controllerAssembly(s));
+        _serviceCollection.TryAddSingleton(s => s.GetRequiredService<IControllerAssembly>().HelpText);
 
         return _configurer;
     }

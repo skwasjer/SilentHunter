@@ -9,11 +9,11 @@ namespace SilentHunter.FileFormats.Dat.Controllers;
 
 internal class ControllerReader : IControllerReader
 {
-    private readonly ControllerAssembly _controllerAssembly;
+    private readonly IControllerAssembly _controllerAssembly;
     private readonly IControllerFactory _controllerFactory;
     private readonly ControllerSerializerResolver _controllerSerializerResolver;
 
-    public ControllerReader(ControllerAssembly controllerAssembly, IControllerFactory controllerFactory, ControllerSerializerResolver controllerSerializerResolver)
+    public ControllerReader(IControllerAssembly controllerAssembly, IControllerFactory controllerFactory, ControllerSerializerResolver controllerSerializerResolver)
     {
         _controllerAssembly = controllerAssembly ?? throw new ArgumentNullException(nameof(controllerAssembly));
         _controllerFactory = controllerFactory ?? throw new ArgumentNullException(nameof(controllerFactory));

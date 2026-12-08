@@ -5,15 +5,15 @@ namespace SilentHunter.FileFormats.Dat.Controllers;
 
 internal class ControllerFactory : IControllerFactory, IItemFactory
 {
-    private readonly ControllerAssembly _controllerAssembly;
+    private readonly IControllerAssembly _controllerAssembly;
     private readonly IItemFactory _itemFactory;
 
-    public ControllerFactory(ControllerAssembly controllerAssembly)
+    public ControllerFactory(IControllerAssembly controllerAssembly)
         : this(controllerAssembly, new ItemFactory())
     {
     }
 
-    public ControllerFactory(ControllerAssembly controllerAssembly, IItemFactory itemFactory)
+    public ControllerFactory(IControllerAssembly controllerAssembly, IItemFactory itemFactory)
     {
         _controllerAssembly = controllerAssembly ?? throw new ArgumentNullException(nameof(controllerAssembly));
         _itemFactory = itemFactory ?? throw new ArgumentNullException(nameof(itemFactory));
