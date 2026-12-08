@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using System.Reflection;
 using SilentHunter.Controllers;
 using SilentHunter.Controllers.Decoration;
@@ -7,7 +8,7 @@ using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Controllers;
 
-internal class ControllerReader : IControllerReader
+internal sealed class ControllerReader : IControllerReader
 {
     private readonly IControllerAssembly _controllerAssembly;
     private readonly IControllerFactory _controllerFactory;
@@ -20,13 +21,8 @@ internal class ControllerReader : IControllerReader
         _controllerSerializerResolver = controllerSerializerResolver ?? throw new ArgumentNullException(nameof(controllerSerializerResolver));
     }
 
-    /// <summary>
-    /// Reads a controller from a stream. If the controller is not implemented, the raw data is returned as byte array.
-    /// </summary>
-    /// <param name="stream"></param>
-    /// <param name="controllerName">The name of the controller or null if the controller must be auto-detected (not optimal, some controllers cannot be detected).</param>
-    /// <returns></returns>
-    public object Read(Stream stream, string controllerName)
+    /// <inheritdoc />
+    public object Read(Stream stream, string? controllerName)
     {
         long currentPos = stream.Position;
         int availableData = (int)(stream.Length - stream.Position);
@@ -59,9 +55,9 @@ internal class ControllerReader : IControllerReader
             // Only continue reading if we have a controller name.
             if (!string.IsNullOrEmpty(controllerName))
             {
-                profile = _controllerAssembly.GetControllerProfilesByName(controllerName).FirstOrDefault();
+                profile = _controllerAssembly.GetControllerProfilesByName(controllerName!).FirstOrDefault();
 
-                if (profile != ControllerProfile.Unknown && _controllerAssembly.TryGetControllerType(controllerName, profile, out Type controllerType))
+                if (profile != ControllerProfile.Unknown && _controllerAssembly.TryGetControllerType(controllerName!, profile, out Type? controllerType))
                 {
                     // Check if the controller is indeed a base/animation controller. If it isn't, the size descriptor may have contained an invalid size for controller data. We just attempt normal deserialization then.
                     if (!controllerType.IsBehaviorController())
@@ -91,7 +87,7 @@ internal class ControllerReader : IControllerReader
             string readControllerName = PeekName(reader);
 
             // Substitute name of controller with the one we read from stream, if it does not match.
-            if (controllerName == null || controllerName != readControllerName)
+            if (controllerName is null || controllerName != readControllerName)
             {
                 Debug.WriteLine("Controller name mismatch between '{0}' and '{1}', using '{1}'.",
                     controllerName ?? "<unspecified>",
@@ -109,13 +105,13 @@ internal class ControllerReader : IControllerReader
             long controllerStartPosition = stream.Position;
 
             // Attempt to parse controller, starting with newest implementation.
-            Type previousControllerType = null;
-            Type controllerType = null;
+            Type? previousControllerType = null;
+            Type? controllerType = null;
             while (true)
             {
                 try
                 {
-                    if (_controllerAssembly.TryGetControllerType(controllerName, profile, out controllerType) && previousControllerType != controllerType)
+                    if (_controllerAssembly.TryGetControllerType(controllerName!, profile, out controllerType) && previousControllerType != controllerType)
                     {
                         Controller controller = _controllerFactory.CreateController(controllerType, false);
                         IControllerSerializer cs = _controllerSerializerResolver.GetSerializer(controllerType);

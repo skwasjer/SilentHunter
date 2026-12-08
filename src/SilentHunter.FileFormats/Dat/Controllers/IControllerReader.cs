@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats.Dat.Controllers;
+﻿#nullable enable
+namespace SilentHunter.FileFormats.Dat.Controllers;
 
 /// <summary>
 /// Reads controllers from a stream.
@@ -11,5 +12,5 @@ public interface IControllerReader
     /// <param name="stream">The stream.</param>
     /// <param name="controllerName">The name of the controller or null if the controller must be auto-detected (not optimal, some controllers cannot be detected).</param>
     /// <returns></returns>
-    public object Read(Stream stream, string controllerName);
+    public object Read(Stream stream, string? controllerName);
 }

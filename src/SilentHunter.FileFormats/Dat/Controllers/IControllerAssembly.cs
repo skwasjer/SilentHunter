@@ -1,4 +1,7 @@
-﻿namespace SilentHunter.FileFormats.Dat.Controllers;
+﻿#nullable enable
+using System.Diagnostics.CodeAnalysis;
+
+namespace SilentHunter.FileFormats.Dat.Controllers;
 
 /// <summary>
 /// Encapsulates an assembly with controller types/definitions.
@@ -21,7 +24,7 @@ public interface IControllerAssembly
     /// <param name="controllerName">The controller name.</param>
     /// <param name="profile">The SH-profile.</param>
     /// <param name="controllerType">Returns the controller type.</param>
-    bool TryGetControllerType(string controllerName, ControllerProfile profile, out Type controllerType);
+    bool TryGetControllerType(string controllerName, ControllerProfile profile, [NotNullWhen(true)] out Type? controllerType);
 
     /// <summary>
     /// Get the controller type for each profile that matches the <paramref name="controllerName" />.
