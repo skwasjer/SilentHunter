@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using SilentHunter.Testing.IO;
+using static SilentHunter.FileFormats.Dat.Chunks.DatChunkBinaryRoundtripTestHelper;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -32,5 +33,11 @@ public sealed class UnknownChunkTests
 
         // Assert
         await deserialize.Should().ThrowAsync<EndOfStreamException>();
+    }
+
+    [Fact]
+    public async Task DeserializeAsync_then_SerializeAsync_should_preserve_unknown_payload()
+    {
+        await AssertRoundtripAsync(new DatChunk((DatFile.Magics)(-1)), 0, [0xA1, 0xB2, 0xC3]);
     }
 }

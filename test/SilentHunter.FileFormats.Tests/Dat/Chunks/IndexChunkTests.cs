@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using SilentHunter.FileFormats.ChunkedFiles;
 using SilentHunter.Testing.FluentAssertions;
+using static SilentHunter.FileFormats.Dat.Chunks.DatChunkBinaryRoundtripTestHelper;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -85,4 +86,17 @@ public class IndexChunkTests
         // Assert
         ms.Should().BeEof();
     }
+
+    [Theory]
+    [MemberData(nameof(RoundtripCases))]
+    public async Task DeserializeAsync_then_SerializeAsync_should_preserve_binary_bytes(string caseName, byte[] payload)
+    {
+        await AssertRoundtripAsync(new IndexChunk(), 0, payload, caseName);
+    }
+
+    public static TheoryData<string, byte[]> RoundtripCases { get; } = new()
+    {
+        { "empty index", [] },
+        { "one entry", ArrangePayload(writer => { writer.Write(1UL); writer.Write(12); }) },
+    };
 }

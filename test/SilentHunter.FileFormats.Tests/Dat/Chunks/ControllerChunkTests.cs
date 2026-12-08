@@ -109,6 +109,7 @@ public class ControllerChunkTests
 
         using var ms = new MemoryStream();
         await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
+        byte[] sourceBytes = ms.ToArray();
         ms.Position = 0;
 
         // Act
@@ -118,6 +119,10 @@ public class ControllerChunkTests
         // Assert
         deserializedChunk.Should().BeEquivalentTo(chunk);
         ms.Should().BeEof();
+
+        using var serialized = new MemoryStream();
+        await deserializedChunk.SerializeAsync(serialized, false, TestContext.Current.CancellationToken);
+        serialized.ToArray().Should().Equal(sourceBytes);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -9,8 +10,6 @@ namespace SilentHunter.FileFormats.Dat.Chunks;
 [DebuggerDisplay("{ToString(),nq}: {Text}")]
 public sealed class LabelChunk : DatChunk
 {
-    private string _text;
-
     /// <summary>
     /// Initializes a new instance of the <see cref="LabelChunk" /> class.
     /// </summary>
@@ -25,11 +24,7 @@ public sealed class LabelChunk : DatChunk
     /// <summary>
     /// Gets or sets the label text.
     /// </summary>
-    public string Text
-    {
-        get => _text ?? string.Empty;
-        set => _text = value;
-    }
+    public string? Text { get; set; }
 
     /// <inheritdoc />
     protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
@@ -68,7 +63,10 @@ public sealed class LabelChunk : DatChunk
         writer.Write(ParentId);
 
         // Write name + terminating zero.
-        writer.WriteNullTerminatedString(Text);
+        if (Text is not null)
+        {
+            writer.WriteNullTerminatedString(Text);
+        }
 
         return Task.CompletedTask;
     }

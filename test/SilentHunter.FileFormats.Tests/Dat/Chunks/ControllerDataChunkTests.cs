@@ -1,6 +1,7 @@
 ﻿using SilentHunter.FileFormats.ChunkedFiles;
 using SilentHunter.FileFormats.Dat.Controllers;
 using SilentHunter.Testing.IO;
+using static SilentHunter.FileFormats.Dat.Chunks.DatChunkBinaryRoundtripTestHelper;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -127,6 +128,18 @@ public class ControllerDataChunkTests
         // Assert
         ms.ToArray().Should().BeEquivalentTo(rawData);
         _controllerWriterMock.DidNotReceive().Write(Arg.Any<Stream>(), Arg.Any<object>());
+    }
+
+    [Fact]
+    public async Task DeserializeAsync_then_SerializeAsync_should_preserve_empty_payload()
+    {
+        byte[] payload = ArrangePayload(writer =>
+        {
+            writer.Write(1UL);
+            writer.Write(0UL);
+        });
+
+        await AssertRoundtripAsync(_sut, 0, payload);
     }
 
     [Fact]

@@ -2,6 +2,7 @@
 using SilentHunter.FileFormats.FluentAssertions;
 using SilentHunter.Testing.Extensions;
 using SilentHunter.Testing.FluentAssertions;
+using static SilentHunter.FileFormats.Dat.Chunks.DatChunkBinaryRoundtripTestHelper;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -290,6 +291,29 @@ public class ModelChunkTests
 
         // Assert
         ms.ToArray().Should().Equal(rawChunkData);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeserializeAsync_then_SerializeAsync_should_preserve_empty_model_with_optional_texture_map(bool includeTextureMap)
+    {
+        byte[] payload = ArrangePayload(writer =>
+        {
+            writer.Write(0UL);
+            writer.Write((byte)0);
+            writer.Write(0);
+            writer.Write(0);
+            writer.Write(0);
+            if (includeTextureMap)
+            {
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("TMAP"));
+                writer.Write((byte)1);
+                writer.Write((byte)2);
+            }
+        });
+
+        await AssertRoundtripAsync(new ModelChunk(), 0, payload);
     }
 
     /// <summary>

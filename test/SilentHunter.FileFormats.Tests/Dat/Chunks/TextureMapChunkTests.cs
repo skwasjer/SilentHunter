@@ -106,6 +106,7 @@ public class TextureMapChunkTests
 
         using var ms = new MemoryStream();
         await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
+        byte[] sourceBytes = ms.ToArray();
         ms.Position = 0;
 
         // Act
@@ -115,6 +116,10 @@ public class TextureMapChunkTests
         // Assert
         deserializedChunk.Should().BeEquivalentTo(chunk);
         ms.Should().BeEof();
+
+        using var serialized = new MemoryStream();
+        await deserializedChunk.SerializeAsync(serialized, false, TestContext.Current.CancellationToken);
+        serialized.ToArray().Should().Equal(sourceBytes);
     }
 
     [Fact]
@@ -129,20 +134,19 @@ public class TextureMapChunkTests
 
         stream.SetLength(0);
         await new TextureMapChunk().SerializeAsync(stream, false, TestContext.Current.CancellationToken);
-        stream.SetLength(stream.Length - 1);
         stream.Position = 0;
 
         // Act
         await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
 
         // Assert
-        chunk.Texture.Should().BeEmpty();
+        chunk.Texture.Should().BeNull();
     }
 
     [Fact]
     public async Task Given_stream_contains_more_data_than_chunk_needs_should_advance_to_end()
     {
-        var chunk = new TextureMapChunk();
+        var chunk = new TextureMapChunk { Texture = "texture.dds" };
         using var ms = new MemoryStream();
         await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
         // Add garbage to end.

@@ -159,6 +159,41 @@ public class DatFileIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task Given_loaded_datFile_when_serializing_each_chunk_should_preserve_exact_bytes()
+    {
+        using DatFile sourceDatFile = _fileFactory.CreateFile<DatFile>();
+        await sourceDatFile.LoadAsync(_datFileStream, TestContext.Current.CancellationToken);
+        byte[] sourceBytes = _datFileStream.ToArray();
+        var binaryMismatches = new List<string>();
+
+        // Act / Assert
+        foreach (DatChunk chunk in sourceDatFile.Chunks)
+        {
+            long originalOffset = chunk.FileOffset;
+            long originalSize = chunk.Size;
+            if (chunk is AuthorInfoChunk authorInfoChunk)
+            {
+                authorInfoChunk.Description += S3DSignature;
+            }
+
+            using var serializedChunk = new MemoryStream();
+            await chunk.SerializeAsync(serializedChunk, includeHeader: true, TestContext.Current.CancellationToken);
+
+            byte[] expectedBytes = sourceBytes
+                .Skip((int)originalOffset + sizeof(int))
+                .Take((int)originalSize - sizeof(int))
+                .ToArray();
+            byte[] actualBytes = serializedChunk.ToArray();
+            if (!actualBytes.SequenceEqual(expectedBytes))
+            {
+                binaryMismatches.Add($"{chunk.GetType().Name} at offset {originalOffset}: expected {expectedBytes.Length} bytes, got {actualBytes.Length}");
+            }
+        }
+
+        binaryMismatches.Should().BeEmpty("each loaded chunk should serialize to its original bytes");
+    }
+
+    [Fact]
     public async Task DatChunk_clone_should_roundtrip_chunk_data()
     {
         using DatFile datFile = _fileFactory.CreateFile<DatFile>();

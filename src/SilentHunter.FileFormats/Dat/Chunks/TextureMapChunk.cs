@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -13,8 +14,6 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
     private static readonly DateTime Epoch = new(1970, 1, 1);
 
     private long _creationTimeSinceEpoch;
-    private TextureMapType _mapType;
-    private string _texture;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TextureMapChunk" /> class.
@@ -44,7 +43,7 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
     /// </summary>
     public TextureMapType MapType
     {
-        get => _mapType;
+        get;
         set
         {
             if (!Enum.IsDefined(typeof(TextureMapType), value))
@@ -52,7 +51,7 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
                 throw new ArgumentException(@"Specified value is not a valid enumeration value.", nameof(value));
             }
 
-            _mapType = value;
+            field = value;
         }
     }
 
@@ -81,11 +80,7 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
     /// <summary>
     /// Gets or sets the (file)name of the texture.
     /// </summary>
-    public string Texture
-    {
-        get => _texture ?? string.Empty;
-        set => _texture = value;
-    }
+    public string? Texture { get; set; }
 
     /// <inheritdoc />
     protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
@@ -177,7 +172,10 @@ public sealed class TextureMapChunk : DatChunk, ITextureChunk
         writer.Write(TgaTextureSize);
         writer.Write(_creationTimeSinceEpoch);
 
-        writer.WriteNullTerminatedString(Texture);
+        if (Texture is not null)
+        {
+            writer.WriteNullTerminatedString(Texture);
+        }
 
         return Task.CompletedTask;
     }

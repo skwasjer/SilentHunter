@@ -1,4 +1,5 @@
-﻿using SilentHunter.FileFormats.Extensions;
+﻿#nullable enable
+using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
 #if DEBUG
@@ -19,7 +20,7 @@ public sealed class Animation1Chunk : DatChunk
     /// <summary>
     /// Gets or sets the name.
     /// </summary>
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// Gets or sets the chunk id.
@@ -101,13 +102,9 @@ public sealed class Animation1Chunk : DatChunk
         writer.Write((uint)ParentId);
 
         // Write name + terminating zero.
-        if (!string.IsNullOrEmpty(Name))
+        if (Name is not null)
         {
             writer.WriteNullTerminatedString(Name);
-        }
-        else
-        {
-            writer.Write(byte.MinValue);
         }
 
         return Task.CompletedTask;
