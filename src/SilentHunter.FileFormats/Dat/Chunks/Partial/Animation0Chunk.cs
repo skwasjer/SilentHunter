@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
+﻿#nullable enable
+namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
 #if DEBUG
 /// <summary>
 /// </summary>

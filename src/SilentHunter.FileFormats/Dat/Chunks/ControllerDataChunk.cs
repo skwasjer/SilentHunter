@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using SilentHunter.FileFormats.Dat.Controllers;
 using SilentHunter.FileFormats.IO;
 
@@ -12,9 +13,9 @@ public sealed class ControllerDataChunk : DatChunk
     private readonly IControllerReader _controllerReader;
     private readonly IControllerWriter _controllerWriter;
     private readonly object _lockObject = new();
-    private byte[] _unparsedControllerData;
+    private byte[]? _unparsedControllerData;
     private long _absolutePosition, _relativePosition;
-    private object _parsedController;
+    private object? _parsedController;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ControllerDataChunk" /> class.
@@ -52,7 +53,7 @@ public sealed class ControllerDataChunk : DatChunk
             {
                 if (_parsedController is null && _unparsedControllerData is not null)
                 {
-                    string controllerName = GetControllerName();
+                    string? controllerName = GetControllerName();
 
                     using (var ms = new MemoryStream(_unparsedControllerData))
                     {
@@ -73,13 +74,14 @@ public sealed class ControllerDataChunk : DatChunk
                     "Failed to read controller data. Either the data contains a bug, or S3D's controller definition is missing or incorrect."));
             }
 
-            return _parsedController;
+            return _parsedController ?? Array.Empty<byte>();
         }
         set
         {
             lock (_lockObject)
             {
-                _parsedController = value;
+                // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
+                _parsedController = value ?? Array.Empty<byte>();
             }
         }
     }
@@ -154,9 +156,9 @@ public sealed class ControllerDataChunk : DatChunk
     /// Get the controller name from previous chunk, which should be a Controller chunk. If the previous chunk is not a Controller chunk, null is returned.
     /// </summary>
     /// <returns></returns>
-    private string GetControllerName()
+    private string? GetControllerName()
     {
-        ControllerChunk prevControllerChunk = null;
+        ControllerChunk? prevControllerChunk = null;
         if (ParentFile?.Chunks.Count > 0)
         {
             // Find parent by searching up (reverse).
@@ -167,7 +169,7 @@ public sealed class ControllerDataChunk : DatChunk
                 .FirstOrDefault(c => c.Id == ParentId);
         }
 
-        string controllerName = prevControllerChunk?.Name;
+        string? controllerName = prevControllerChunk?.Name;
 
         // Code needed to detect StateMachineClass.
         if (string.IsNullOrEmpty(controllerName) && SubType == -1)

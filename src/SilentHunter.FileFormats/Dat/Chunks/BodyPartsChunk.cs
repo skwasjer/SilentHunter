@@ -1,4 +1,5 @@
-﻿using SilentHunter.FileFormats.Extensions;
+﻿#nullable enable
+using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -15,7 +16,6 @@ public sealed class BodyPartsChunk : DatChunk
     public BodyPartsChunk()
         : base(DatFile.Magics.BodyParts)
     {
-        Parts = new List<string>();
     }
 
     /// <inheritdoc />
@@ -36,7 +36,7 @@ public sealed class BodyPartsChunk : DatChunk
     /// <summary>
     /// Gets the part names.
     /// </summary>
-    public List<string> Parts { get; }
+    public List<string> Parts { get; } = [];
 
     /// <summary>
     /// Gets whether the chunk supports an id field.

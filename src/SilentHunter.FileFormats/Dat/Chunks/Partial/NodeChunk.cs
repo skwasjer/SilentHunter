@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using System.Numerics;
 using SilentHunter.FileFormats.Extensions;
 using SilentHunter.FileFormats.IO;
@@ -10,38 +11,31 @@ namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
 /// </summary>
 public sealed class NodeChunk : DatChunk
 {
+    private Vector3 _translation;
+    private Vector3 _rotation;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="NodeChunk" />.
     /// </summary>
     public NodeChunk()
         : base(DatFile.Magics.Node)
     {
-        Visible = true;
         PushUnknownData(0, 0, byte.MinValue, "The byte just before the 'Visibility' byte. No idea what it means. Values found: 1, 2, 128, 64, possibly others.");
-        Transform = Matrix4x4.Identity;
     }
-
-    private Vector3 _translation, _rotation;
-
-    // Sub type 2: Light
-    private Light _light;
-
-    // Sub type 3: ??
-    private Interior _interior;
 
     /// <summary>
     /// Gets light(ing) info.
     /// </summary>
-    public Light Light
+    public Light? Light
     {
         get
         {
             if (SubType != 2)
             {
-                return _light = null;
+                return field = null;
             }
 
-            return _light ?? (_light = new Light());
+            return field ??= new Light();
         }
         private set
         {
@@ -50,23 +44,23 @@ public sealed class NodeChunk : DatChunk
                 throw new ArgumentException("This object is not valid for sub type (2).", nameof(value));
             }
 
-            _light = value ?? new Light();
+            field = value ?? new Light();
         }
     }
 
     /// <summary>
     /// Gets interior (root node) info.
     /// </summary>
-    public Interior Interior
+    public Interior? Interior
     {
         get
         {
             if (SubType != 3)
             {
-                return _interior = null;
+                return field = null;
             }
 
-            return _interior ?? (_interior = new Interior());
+            return field ??= new Interior();
         }
         private set
         {
@@ -75,7 +69,7 @@ public sealed class NodeChunk : DatChunk
                 throw new ArgumentException("This object is not valid for sub type (3).", nameof(value));
             }
 
-            _interior = value ?? new Interior();
+            field = value ?? new Interior();
         }
     }
 
@@ -87,12 +81,12 @@ public sealed class NodeChunk : DatChunk
     /// <summary>
     /// Gets a list of material ids.
     /// </summary>
-    public List<ulong> Materials { get; } = new();
+    public List<ulong> Materials { get; } = [];
 
     /// <summary>
     /// Gets or sets whether the node (and/or attached behaviors) is visible in game.
     /// </summary>
-    public bool Visible { get; set; }
+    public bool Visible { get; set; } = true;
 
     /// <summary>
     /// Gets or sets the translation of the node.
@@ -143,7 +137,7 @@ public sealed class NodeChunk : DatChunk
     /// <summary>
     /// Gets the transform based on <see cref="Rotation" /> and <see cref="Translation" />.
     /// </summary>
-    public Matrix4x4 Transform { get; private set; }
+    public Matrix4x4 Transform { get; private set; } = Matrix4x4.Identity;
 
     /// <summary>
     /// Gets whether the chunk supports an id field.
@@ -245,11 +239,12 @@ public sealed class NodeChunk : DatChunk
 
             case 3:
                 // Interior node.
-                Interior = reader.ReadStruct<Interior>();
+                Interior interior = reader.ReadStruct<Interior>();
+                Interior = interior;
 
-                Debug.Assert(_interior.Reserved0 == 0, "Expected 0.");
-                Debug.Assert(_interior.Reserved1 == byte.MinValue, "Expected 0.");
-                Debug.Assert(_interior.Reserved2 == 0, "Expected 0.");
+                Debug.Assert(interior.Reserved0 == 0, "Expected 0.");
+                Debug.Assert(interior.Reserved1 == byte.MinValue, "Expected 0.");
+                Debug.Assert(interior.Reserved2 == 0, "Expected 0.");
 
                 break;
 
@@ -321,22 +316,24 @@ public sealed class NodeChunk : DatChunk
         {
             // Interiors. Light...
             case 2:
-                writer.Write(Light.Reserved0);
+                Light light = Light!;
+                writer.Write(light.Reserved0);
 
-                writer.WriteStruct(Light.Type);
+                writer.WriteStruct(light.Type);
                 // Ignore alpha component.
-                writer.WriteStruct(Color.FromArgb(byte.MinValue, Light.Color));
-                writer.Write(Light.Attenuation);
-                if (Light.Type == LightType.Omni)
+                writer.WriteStruct(Color.FromArgb(byte.MinValue, light.Color));
+                writer.Write(light.Attenuation);
+                if (light.Type == LightType.Omni)
                 {
-                    writer.Write(Light.Radius);
+                    writer.Write(light.Radius);
                 }
 
                 break;
 
             // Interior first node... ?
             case 3:
-                writer.WriteStruct(Interior);
+                Interior interior = Interior!;
+                writer.WriteStruct(interior);
                 break;
 
             case 100:

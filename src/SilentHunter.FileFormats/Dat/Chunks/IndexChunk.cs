@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -29,7 +30,7 @@ public sealed class IndexChunk : DatChunk
         /// <summary>
         /// The size of this structure.
         /// </summary>
-        internal static readonly int Size = Marshal.SizeOf(typeof(Entry));
+        internal static readonly int Size = Marshal.SizeOf<Entry>();
     }
 
     /// <summary>
