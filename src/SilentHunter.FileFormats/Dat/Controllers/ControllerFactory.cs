@@ -1,4 +1,6 @@
-﻿using SilentHunter.Controllers;
+﻿#nullable enable
+using System.Diagnostics.CodeAnalysis;
+using SilentHunter.Controllers;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Controllers;
@@ -35,7 +37,7 @@ internal class ControllerFactory : IControllerFactory, IItemFactory
             throw new ArgumentNullException(nameof(controllerName));
         }
 
-        if (_controllerAssembly.TryGetControllerType(controllerName, profile, out Type controllerType))
+        if (_controllerAssembly.TryGetControllerType(controllerName, profile, out Type? controllerType))
         {
             return CreateController(controllerType, initializeFields);
         }
@@ -46,7 +48,7 @@ internal class ControllerFactory : IControllerFactory, IItemFactory
     /// <inheritdoc />
     public Controller CreateController(Type controllerType, bool initializeFields)
     {
-        if (controllerType == null)
+        if (controllerType is null)
         {
             throw new ArgumentNullException(nameof(controllerType));
         }
@@ -68,7 +70,8 @@ internal class ControllerFactory : IControllerFactory, IItemFactory
     }
 
     /// <inheritdoc />
-    public object CreateNewItem(object original)
+    [return: NotNullIfNotNull(nameof(original))]
+    public object? CreateNewItem(object? original)
     {
         return _itemFactory.CreateNewItem(original);
     }

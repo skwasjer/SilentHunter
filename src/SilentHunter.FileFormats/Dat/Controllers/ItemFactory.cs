@@ -1,4 +1,6 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using SilentHunter.FileFormats.Extensions;
 
@@ -6,11 +8,7 @@ namespace SilentHunter.FileFormats.Dat.Controllers;
 
 internal class ItemFactory : IItemFactory
 {
-    /// <summary>
-    /// Creates an new instance of the specified <paramref name="type" />. All (child) fields that are reference types are also instantiated using the default constructor.
-    /// </summary>
-    /// <param name="type">The type to create.</param>
-    /// <returns>Returns the new instance.  All (child) fields that are reference types are also instantiated using the default constructor.</returns>
+    /// <inheritdoc />
     public object CreateNewItem(Type type)
     {
         if (type is null)
@@ -25,8 +23,8 @@ internal class ItemFactory : IItemFactory
 
         if (type.IsArray)
         {
-            Type elementType = type.GetElementType();
-            return Array.CreateInstance(elementType!, 0);
+            Type elementType = type.GetElementType()!;
+            return Array.CreateInstance(elementType, 0);
         }
 
         // Handle nullable.
@@ -69,15 +67,11 @@ internal class ItemFactory : IItemFactory
         return newObject;
     }
 
-    /// <summary>
-    /// Creates an new instance of the same type as the object in <paramref name="original" />. All (child) fields that are reference types are also instantiated using the default constructor if the original object has this property set.
-    /// </summary>
-    /// <remarks>This method is similar to <see cref="M:CreateNewItem(type)" /> but differs in that it checks the original object to see which fields are non-null. This is generally only used in arrays, and is there to ensure each array item is exactly the same.</remarks>
-    /// <param name="original">The object to create a new type of.</param>
-    /// <returns>Returns the new instance. All (child) fields that are reference types are also instantiated using the default constructor if the original object has this property set.</returns>
-    public object CreateNewItem(object original)
+    /// <inheritdoc />
+    [return: NotNullIfNotNull(nameof(original))]
+    public object? CreateNewItem(object? original)
     {
-        if (original == null)
+        if (original is null)
         {
             return null;
         }
@@ -91,8 +85,8 @@ internal class ItemFactory : IItemFactory
 
         if (type.IsArray)
         {
-            Type elementType = type.GetElementType();
-            return Array.CreateInstance(elementType!, 0);
+            Type elementType = type.GetElementType()!;
+            return Array.CreateInstance(elementType, 0);
         }
 
         object newObject = Activator.CreateInstance(type);
@@ -135,13 +129,13 @@ internal class ItemFactory : IItemFactory
             else if (fieldType == typeof(DateTime))
             {
             }
-            else if (!fieldType.IsClass && !fieldType.IsEnum)
+            else if (fieldType is { IsClass: false, IsEnum: false })
             {
                 continue;
             }
 
             object orgFieldValue = fi.GetValue(original);
-            if (orgFieldValue != null)
+            if (orgFieldValue is not null)
             {
                 if (fieldType == typeof(DateTime))
                 {
@@ -158,6 +152,6 @@ internal class ItemFactory : IItemFactory
             }
         }
 
-        return newObject;
+        return newObject!;
     }
 }

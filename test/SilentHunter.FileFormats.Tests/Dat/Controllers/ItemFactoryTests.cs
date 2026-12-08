@@ -80,7 +80,7 @@ public class ItemFactoryTests
         Type? type = null;
 
         // Act
-        Func<object?> act = () => _sut.CreateNewItem(type);
+        Func<object?> act = () => _sut.CreateNewItem(type!);
 
         // Assert
         act.Should()
