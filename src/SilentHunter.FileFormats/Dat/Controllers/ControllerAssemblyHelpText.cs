@@ -9,7 +9,7 @@ using System.Xml;
 namespace SilentHunter.FileFormats.Dat.Controllers;
 
 /// <summary>
-/// Encapsulates XML documentation file that is generated for a <see cref="ControllerAssembly" />, and allows querying for this documentation by key, type or member (field).
+/// Encapsulates XML documentation file that is generated for a <see cref="IControllerAssembly" />, and allows querying for this documentation by key, type or member (field).
 /// </summary>
 /// <remarks>
 /// Uses lazy loading, so file will only be read when key is requested. Dispose this instance to release any owned stream or reader.

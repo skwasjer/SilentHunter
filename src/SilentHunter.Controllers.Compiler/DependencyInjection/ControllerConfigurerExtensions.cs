@@ -12,7 +12,7 @@ namespace SilentHunter.Controllers.Compiler.DependencyInjection;
 public static class ControllerConfigurerExtensions
 {
     /// <summary>
-    /// Registers a <see cref="ControllerAssembly" /> based on dynamically compiled controllers.
+    /// Registers a <see cref="IControllerAssembly" /> based on dynamically compiled controllers.
     /// </summary>
     /// <param name="controllerConfigurer"></param>
     /// <param name="controllerPath">The path containing the controller templates.</param>
