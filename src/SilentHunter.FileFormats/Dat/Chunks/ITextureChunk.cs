@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats.Dat.Chunks;
+﻿#nullable enable
+namespace SilentHunter.FileFormats.Dat.Chunks;
 
 /// <summary>
 /// Represents a texture chunk in the Silent Hunter DAT file format.
@@ -8,7 +9,7 @@ public interface ITextureChunk
     /// <summary>
     /// Gets or sets the file name of the texture. Must be null, when non-explicit texture is used.
     /// </summary>
-    public string Texture { get; set; }
+    public string? Texture { get; set; }
 
     /// <summary>
     /// Gets or sets the file date/time of the texture.

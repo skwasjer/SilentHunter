@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -10,7 +11,6 @@ namespace SilentHunter.FileFormats.Dat.Chunks;
 public sealed class MaterialChunk : DatChunk, ITextureChunk
 {
     private long _creationTimeSinceEpoch;
-    private string _texture;
     private static readonly DateTime Epoch = new(1970, 1, 1);
 
     /// <summary>
@@ -99,11 +99,7 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
     /// <summary>
     /// Gets or sets the file name of the texture. Must be null, when non-explicit texture is used.
     /// </summary>
-    public string Texture
-    {
-        get => _texture ?? string.Empty;
-        set => _texture = value;
-    }
+    public string? Texture { get; set; }
 
     /// <summary>
     /// Gets or sets flag indicating if z-buffer write mode is enabled. This is a shortcut for Attributes property.
@@ -194,6 +190,7 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
         _creationTimeSinceEpoch = 0;
 
         // For support of incorrect files, we still look for more bytes, even if the resource is external.
+        Texture = null;
         if (HasTextureReference || isExtendedMaterial)
         {
             if (!HasTextureReference)
@@ -272,7 +269,7 @@ public sealed class MaterialChunk : DatChunk, ITextureChunk
                                 }*/
             writer.Write(TgaTextureSize);
             writer.Write(_creationTimeSinceEpoch);
-            if (!string.IsNullOrEmpty(Texture))
+            if (Texture is not null)
             {
                 writer.WriteNullTerminatedString(Texture);
             }

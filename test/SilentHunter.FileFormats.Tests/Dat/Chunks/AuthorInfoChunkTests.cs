@@ -1,4 +1,5 @@
 ﻿using SilentHunter.Testing.FluentAssertions;
+using static SilentHunter.FileFormats.Dat.Chunks.DatChunkBinaryRoundtripTestHelper;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -96,5 +97,23 @@ public class AuthorInfoChunkTests
 
         // Assert
         ms.Should().BeEof();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeserializeAsync_then_SerializeAsync_should_preserve_empty_author_data(bool includeDescriptionTerminator)
+    {
+        byte[] payload = ArrangePayload(writer =>
+        {
+            writer.Write(0L);
+            writer.Write((byte)0);
+            if (includeDescriptionTerminator)
+            {
+                writer.Write((byte)0);
+            }
+        });
+
+        await AssertRoundtripAsync(new AuthorInfoChunk(), 0, payload);
     }
 }

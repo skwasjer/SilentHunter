@@ -70,6 +70,7 @@ public class LabelChunkTests
 
         using var ms = new MemoryStream();
         await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
+        byte[] sourceBytes = ms.ToArray();
         ms.Position = 0;
 
         // Act
@@ -79,6 +80,10 @@ public class LabelChunkTests
         // Assert
         deserializedChunk.Should().BeEquivalentTo(chunk);
         ms.Should().BeEof();
+
+        using var serialized = new MemoryStream();
+        await deserializedChunk.SerializeAsync(serialized, false, TestContext.Current.CancellationToken);
+        serialized.ToArray().Should().Equal(sourceBytes);
     }
 
     [Fact]
@@ -103,13 +108,13 @@ public class LabelChunkTests
         await chunk.DeserializeAsync(stream, false, TestContext.Current.CancellationToken);
 
         // Assert
-        chunk.Text.Should().BeEmpty();
+        chunk.Text.Should().BeNull();
     }
 
     [Fact]
     public async Task Given_stream_contains_more_data_than_chunk_needs_should_advance_to_end()
     {
-        var chunk = new LabelChunk();
+        var chunk = new LabelChunk { Text = "label" };
         using var ms = new MemoryStream();
         await chunk.SerializeAsync(ms, false, TestContext.Current.CancellationToken);
         // Add garbage to end.
