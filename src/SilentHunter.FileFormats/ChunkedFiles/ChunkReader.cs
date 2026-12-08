@@ -1,6 +1,6 @@
-﻿using System.Text;
+﻿#nullable enable
+using System.Text;
 using SilentHunter.FileFormats.Extensions;
-using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
@@ -9,13 +9,14 @@ namespace SilentHunter.FileFormats.ChunkedFiles;
 /// </summary>
 /// <typeparam name="TMagic">The type of the magic.</typeparam>
 /// <typeparam name="TChunk">The type of the chunk.</typeparam>
-public class ChunkReader<TMagic, TChunk> : IDisposable
+public sealed class ChunkReader<TMagic, TChunk> : IDisposable
     where TMagic : struct
     where TChunk : IChunk
 {
     private readonly IChunkActivator _chunkActivator;
     private readonly IChunkResolver _chunkResolver;
-    private BinaryReader _reader;
+    private readonly BinaryReader _reader;
+    private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ChunkReader{TMagic,TChunk}" />.
@@ -26,7 +27,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
     /// <param name="leaveOpen">True to leave the stream open.</param>
     public ChunkReader(Stream stream, IChunkResolver chunkResolver, IChunkActivator chunkActivator, bool leaveOpen)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
@@ -36,63 +37,32 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
         _chunkActivator = chunkActivator ?? throw new ArgumentNullException(nameof(chunkActivator));
     }
 
-    /// <summary>
-    /// Clean up any remaining resources.
-    /// </summary>
-    ~ChunkReader()
+    /// <inheritdoc />
+    public void Dispose()
     {
-        Dispose(false);
-    }
-
-    /// <summary>
-    /// Release managed and unmanaged resources.
-    /// </summary>
-    /// <param name="disposing">True if disposing.</param>
-    protected virtual void Dispose(bool disposing)
-    {
-        if (IsDisposed)
+        if (_disposed)
         {
             return;
         }
 
-        if (disposing)
-        {
-            // Dispose managed.
-            _reader?.Dispose();
-            _reader = null;
-        }
-        // Dispose unmanaged.
+        _disposed = true;
 
-        IsDisposed = true;
+        _reader.Dispose();
     }
-
-    /// <summary>
-    /// Releases all resources associated with this <see cref="ChunkReader{TMagic,TChunk}" /> object.
-    /// </summary>
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
-    /// <summary>
-    /// Gets whether the object is disposed.
-    /// </summary>
-    protected bool IsDisposed { get; private set; }
 
     /// <summary>
     /// Gets the underlying stream.
     /// </summary>
-    public virtual Stream BaseStream { get => _reader.BaseStream; }
+    public Stream BaseStream { get => _reader.BaseStream; }
 
     /// <summary>
     /// Reads the magic from the stream asynchronously.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The magic value.</returns>
-    public virtual Task<TMagic> ReadMagicAsync(CancellationToken cancellationToken = default)
+    public Task<TMagic> ReadMagicAsync(CancellationToken cancellationToken = default)
     {
-        if (IsDisposed)
+        if (_disposed)
         {
             throw new ObjectDisposedException(GetType().Name);
         }
@@ -106,9 +76,9 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The next chunk, or null when the stream is at its end.</returns>
-    public virtual async Task<TChunk> ReadAsync(CancellationToken cancellationToken = default)
+    public async Task<TChunk?> ReadAsync(CancellationToken cancellationToken = default)
     {
-        if (IsDisposed)
+        if (_disposed)
         {
             throw new ObjectDisposedException(GetType().Name);
         }
@@ -126,9 +96,7 @@ public class ChunkReader<TMagic, TChunk> : IDisposable
 
         Type chunkType = _chunkResolver.Resolve(magic) ?? typeof(TChunk);
 
-        // First check for a .ctor with single param of type TMagic.
         var newChunk = (TChunk)_chunkActivator.Create(chunkType, magic);
-
         newChunk.Magic = magic;
         newChunk.FileOffset = offset;
         await newChunk.DeserializeAsync(BaseStream, cancellationToken).ConfigureAwait(false);

@@ -1,4 +1,5 @@
-﻿using SilentHunter.FileFormats.ChunkedFiles;
+﻿#nullable enable
+using SilentHunter.FileFormats.ChunkedFiles;
 using SilentHunter.FileFormats.Dat.Chunks;
 using SilentHunter.FileFormats.Extensions;
 
@@ -103,7 +104,7 @@ public partial class DatFile : ChunkFile<DatChunk>, ISilentHunterFile<DatChunk>
     /// </remarks>
     public override async Task LoadAsync(Stream stream, CancellationToken cancellationToken = default)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
@@ -113,50 +114,48 @@ public partial class DatFile : ChunkFile<DatChunk>, ISilentHunterFile<DatChunk>
 
         Chunks.Clear();
 
-        using (ChunkReader<Magics, DatChunk> reader = CreateReader(stream))
+        using ChunkReader<Magics, DatChunk> reader = CreateReader(stream);
+        using (var headerReader = new BinaryReader(reader.BaseStream, FileEncoding.Default, true))
         {
-            using (var headerReader = new BinaryReader(reader.BaseStream, FileEncoding.Default, true))
+            _header = headerReader.ReadStruct<Header>();
+            if (!_header.IsValid())
             {
-                _header = headerReader.ReadStruct<Header>();
-                if (!_header.IsValid())
-                {
-                    throw new DatFileException(-1, 0, 0, "Unexpected header in stream.", null);
-                }
+                throw new DatFileException(-1, 0, 0, "Unexpected header in stream.", null);
             }
+        }
 
-            long chunkStartPosition = 0;
-            try
+        long chunkStartPosition = 0;
+        try
+        {
+            while (true)
             {
-                while (true)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    chunkStartPosition = reader.BaseStream.Position;
-                    DatChunk chunk = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-                    if (chunk == null)
-                    {
-                        // EOF.
-                        break;
-                    }
-
-                    // S3D stores a special chunk that has no purpose anymore, so we get rid of it.
-                    if (chunk.Magic != Magics.S3DSettings)
-                    {
-                        Chunks.Add(chunk);
-                    }
-                }
-
-                // Check for cancellation one last time before completion.
                 cancellationToken.ThrowIfCancellationRequested();
+
+                chunkStartPosition = reader.BaseStream.Position;
+                DatChunk? chunk = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                if (chunk is null)
+                {
+                    // EOF.
+                    break;
+                }
+
+                // S3D stores a special chunk that has no purpose anymore, so we get rid of it.
+                if (chunk.Magic != Magics.S3DSettings)
+                {
+                    Chunks.Add(chunk);
+                }
             }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw new DatFileException(Chunks.Count, chunkStartPosition, reader.BaseStream.Position, "The file could not be read due to a parser error.", ex);
-            }
+
+            // Check for cancellation one last time before completion.
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new DatFileException(Chunks.Count, chunkStartPosition, reader.BaseStream.Position, "The file could not be read due to a parser error.", ex);
         }
     }
 
@@ -175,52 +174,42 @@ public partial class DatFile : ChunkFile<DatChunk>, ISilentHunterFile<DatChunk>
     /// </remarks>
     public override async Task SaveAsync(Stream stream, CancellationToken cancellationToken = default)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
 
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
-        using (ChunkWriter<Magics, DatChunk> writer = CreateWriter(stream))
+        using ChunkWriter<Magics, DatChunk> writer = CreateWriter(stream);
+        using (var headerWriter = new BinaryWriter(writer.BaseStream, FileEncoding.Default, leaveOpen: true))
         {
-            using (var headerWriter = new BinaryWriter(writer.BaseStream, FileEncoding.Default, leaveOpen: true))
-            {
-                headerWriter.WriteStruct(_header);
-            }
-
-            int chunkIndex = -1;
-            long chunkStartPosition = 0;
-            try
-            {
-                foreach (DatChunk chunk in Chunks)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    chunkIndex++;
-                    chunkStartPosition = writer.BaseStream.Position;
-                    await writer.WriteAsync(chunk, cancellationToken).ConfigureAwait(false);
-                }
-
-                // Check for cancellation one last time before completion.
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw new DatFileException(chunkIndex, chunkStartPosition, writer.BaseStream.Position, "The file could not be written due to a parser error.", ex);
-            }
+            headerWriter.WriteStruct(_header);
         }
-    }
 
-    private void ThrowIfDisposed()
-    {
-        if (IsDisposed)
+        int chunkIndex = -1;
+        long chunkStartPosition = 0;
+        try
         {
-            throw new ObjectDisposedException(GetType().Name);
+            foreach (DatChunk chunk in Chunks)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                chunkIndex++;
+                chunkStartPosition = writer.BaseStream.Position;
+                await writer.WriteAsync(chunk, cancellationToken).ConfigureAwait(false);
+            }
+
+            // Check for cancellation one last time before completion.
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new DatFileException(chunkIndex, chunkStartPosition, writer.BaseStream.Position, "The file could not be written due to a parser error.", ex);
         }
     }
 
@@ -242,7 +231,7 @@ public partial class DatFile : ChunkFile<DatChunk>, ISilentHunterFile<DatChunk>
     /// <returns>The created chunk instance.</returns>
     public virtual object CreateChunk(Type chunkType)
     {
-        if (chunkType == null)
+        if (chunkType is null)
         {
             throw new ArgumentNullException(nameof(chunkType));
         }
@@ -258,7 +247,7 @@ public partial class DatFile : ChunkFile<DatChunk>, ISilentHunterFile<DatChunk>
     public virtual object CreateChunk(Magics magic)
     {
         Type chunkType = _chunkResolver.Resolve(magic);
-        if (chunkType == null)
+        if (chunkType is null)
         {
             throw new ArgumentException($"No chunk type registered for specified magic ({magic}).");
         }

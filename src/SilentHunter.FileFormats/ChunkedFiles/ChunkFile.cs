@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿#nullable enable
+using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 
@@ -11,7 +12,8 @@ namespace SilentHunter.FileFormats.ChunkedFiles;
 public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     where TChunk : class, IChunk
 {
-    private ObservableCollection<TChunk> _chunks;
+    private readonly ObservableCollection<TChunk> _chunks;
+    private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChunkFile{TChunk}" /> class.
@@ -35,24 +37,18 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// <param name="disposing">true when disposing, false when finalizing.</param>
     protected virtual void Dispose(bool disposing)
     {
-        if (IsDisposed)
+        if (_disposed)
         {
             return;
         }
 
+        _disposed = true;
+
         if (disposing)
         {
-            // Dispose managed.
-            if (_chunks != null)
-            {
-                _chunks.CollectionChanged -= _chunks_CollectionChanged;
-            }
-
-            _chunks = null;
+            _chunks.Clear();
+            _chunks.CollectionChanged -= _chunks_CollectionChanged;
         }
-        // Dispose unmanaged.
-
-        IsDisposed = true;
     }
 
     /// <inheritdoc />
@@ -62,22 +58,20 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Gets whether this instance is disposed or not.
-    /// </summary>
-    protected bool IsDisposed
-    {
-        get;
-        private set;
-    }
-
     /// <inheritdoc />
     IList IChunkFile.Chunks { get => Chunks; }
 
     /// <summary>
     /// Gets a collection of all chunks in the ChunkFile.
     /// </summary>
-    public virtual Collection<TChunk> Chunks { get => _chunks; }
+    public virtual Collection<TChunk> Chunks
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _chunks;
+        }
+    }
 
     private void _chunks_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
     {
@@ -130,10 +124,7 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// </remarks>
     public virtual async Task LoadAsync(string filename, CancellationToken cancellationToken = default)
     {
-        if (IsDisposed)
-        {
-            throw new ObjectDisposedException(GetType().Name);
-        }
+        ThrowIfDisposed();
 
         cancellationToken.ThrowIfCancellationRequested();
         using var fs = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, true);
@@ -162,10 +153,7 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// </remarks>
     public virtual async Task SaveAsync(string filename, CancellationToken cancellationToken = default)
     {
-        if (IsDisposed)
-        {
-            throw new ObjectDisposedException(GetType().Name);
-        }
+        ThrowIfDisposed();
 
         cancellationToken.ThrowIfCancellationRequested();
         using var fs = new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None, 4096, true);
@@ -182,4 +170,12 @@ public abstract class ChunkFile<TChunk> : IChunkFile, IDisposable
     /// If saving is canceled or fails, the target stream may contain partial output. The stream is not rolled back and should not be treated as a valid file.
     /// </remarks>
     public abstract Task SaveAsync(Stream stream, CancellationToken cancellationToken = default);
+
+    private protected void ThrowIfDisposed()
+    {
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(GetType().Name);
+        }
+    }
 }
