@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -9,8 +10,6 @@ namespace SilentHunter.FileFormats.Dat.Chunks;
 [DebuggerDisplay("{ToString(),nq}: {Author}, Description = {Description}")]
 public sealed class AuthorInfoChunk : DatChunk
 {
-    private string _author;
-
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthorInfoChunk" /> class.
     /// </summary>
@@ -29,14 +28,14 @@ public sealed class AuthorInfoChunk : DatChunk
     /// </summary>
     public string Author
     {
-        get => _author ?? string.Empty;
-        set => _author = value;
+        get => field ?? string.Empty;
+        set;
     }
 
     /// <summary>
     /// Gets or sets the description of the file. In case this is an original, unmodified file, this property will most likely hold the value "Created/modified with Kashmir".
     /// </summary>
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     /// <inheritdoc />
     protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)
@@ -58,7 +57,7 @@ public sealed class AuthorInfoChunk : DatChunk
         }
 
         // S3D adds a signature. Ignore.
-        string s3dSignature = reader.ReadString((int)(stream.Length - stream.Position - 1))?.TrimEnd(" \0".ToCharArray());
+        string s3dSignature = reader.ReadString((int)(stream.Length - stream.Position - 1)).TrimEnd(" \0".ToCharArray());
         Debug.WriteLine(s3dSignature);
         if (stream.Length > stream.Position)
         {

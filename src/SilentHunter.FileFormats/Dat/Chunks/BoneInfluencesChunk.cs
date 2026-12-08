@@ -1,4 +1,5 @@
-﻿using SilentHunter.FileFormats.Extensions;
+﻿#nullable enable
+using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 
@@ -15,7 +16,6 @@ public sealed class BoneInfluencesChunk : DatChunk
     public BoneInfluencesChunk()
         : base(DatFile.Magics.BoneInfluences)
     {
-        WeightsAndIndices = new List<BoneInfluence>();
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public sealed class BoneInfluencesChunk : DatChunk
 
     /// <summary>
     /// </summary>
-    public List<BoneInfluence> WeightsAndIndices { get; }
+    public List<BoneInfluence> WeightsAndIndices { get; } = [];
 
     /// <inheritdoc />
     protected override Task DeserializeAsync(Stream stream, CancellationToken cancellationToken)

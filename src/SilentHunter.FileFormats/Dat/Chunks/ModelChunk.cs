@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿#nullable enable
+using System.Numerics;
 using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
@@ -33,12 +34,12 @@ public sealed class ModelChunk : DatChunk
         : base(DatFile.Magics.Model)
     {
         Type = ModelType.Animation | ModelType.Model;
-        Vertices = new Vector3[0];
-        TextureCoordinates = new Vector2[0];
-        Normals = new Vector3[0];
-        VertexIndices = new ushort[0];
-        TextureIndices = new UvMap[0];
-        MaterialIndices = new byte[0];
+        Vertices = Array.Empty<Vector3>();
+        TextureCoordinates = Array.Empty<Vector2>();
+        Normals = Array.Empty<Vector3>();
+        VertexIndices = Array.Empty<ushort>();
+        TextureIndices = Array.Empty<UvMap>();
+        MaterialIndices = Array.Empty<byte>();
     }
 
     /// <summary>
@@ -146,9 +147,9 @@ public sealed class ModelChunk : DatChunk
         // Read faces, texture indices and material index.
         int faceCount = reader.ReadInt32();
         int vertexIndexCount = faceCount * 3;
-        var vertexIndices = new ushort[vertexIndexCount];
-        var textureIndices = new ushort[vertexIndexCount];
-        var materialIndices = new byte[faceCount];
+        ushort[] vertexIndices = new ushort[vertexIndexCount];
+        ushort[] textureIndices = new ushort[vertexIndexCount];
+        byte[] materialIndices = new byte[faceCount];
         for (int faceIndex = 0, vertexIndex = 0; faceIndex < faceCount; faceIndex++, vertexIndex += 3)
         {
             vertexIndices[vertexIndex] = reader.ReadUInt16();

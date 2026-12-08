@@ -1,4 +1,5 @@
-﻿#if DEBUG
+﻿#nullable enable
+#if DEBUG
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 

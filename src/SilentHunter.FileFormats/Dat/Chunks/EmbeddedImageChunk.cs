@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using SilentHunter.FileFormats.Graphics;
 using SilentHunter.FileFormats.IO;
 
@@ -11,7 +12,7 @@ namespace SilentHunter.FileFormats.Dat.Chunks;
 public sealed class EmbeddedImageChunk : DatChunk
 {
     private readonly ImageFormatDetection _imageFormatDetection;
-    private byte[] _buffer;
+    private byte[]? _buffer;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="EmbeddedImageChunk" /> class.
@@ -42,7 +43,7 @@ public sealed class EmbeddedImageChunk : DatChunk
     /// <returns>the image data as stream.</returns>
     public Task<Stream> ReadAsStreamAsync()
     {
-        return Task.FromResult<Stream>(new MemoryStream(_buffer ?? []));
+        return Task.FromResult<Stream>(new MemoryStream(_buffer ??= []));
     }
 
     /// <summary>
@@ -100,8 +101,8 @@ public sealed class EmbeddedImageChunk : DatChunk
             if (ImageFormat == ImageFormat.Unknown)
             {
                 // Attempt to apply fixes.
-                TgaImageFormatDetector tgaDetector = _imageFormatDetection.Detectors.OfType<TgaImageFormatDetector>().FirstOrDefault();
-                if (tgaDetector != null)
+                TgaImageFormatDetector? tgaDetector = _imageFormatDetection.Detectors.OfType<TgaImageFormatDetector>().FirstOrDefault();
+                if (tgaDetector is not null)
                 {
                     using var ms = new MemoryStream();
                     await localStream.CopyToAsync(ms, 81920, cancellationToken).ConfigureAwait(false);
