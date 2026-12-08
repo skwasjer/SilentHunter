@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿#nullable enable
+using System.Reflection;
 using SilentHunter.Controllers;
 using SilentHunter.Controllers.Decoration;
 using SilentHunter.FileFormats.Dat.Controllers.Serialization;
@@ -24,7 +25,7 @@ internal class ControllerWriter : IControllerWriter
     /// <param name="controller"></param>
     public void Write(Stream stream, object controller)
     {
-        if (controller == null)
+        if (controller is null)
         {
             throw new ArgumentNullException(nameof(controller));
         }

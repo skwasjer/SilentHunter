@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿#nullable enable
+using System.Reflection;
 using SilentHunter.Controllers.Decoration;
 using SilentHunter.FileFormats.Extensions;
 
@@ -38,10 +39,10 @@ internal static class ControllerReaderExtensions
     /// <param name="reader">The reader to read the name from.</param>
     /// <param name="member">The member info.</param>
     /// <param name="name">The expected name to find on the stream.</param>
-    /// <returns>Returns true if the property must be ignored, because it was found to be an optional field. Returns false if the name read from stream is read succesfully and matches the provided name..</returns>
+    /// <returns>Returns true if the property must be ignored, because it was found to be an optional field. Returns false if the name read from stream is read successfully and matches the provided name.</returns>
     public static bool SkipMember(this BinaryReader reader, ICustomAttributeProvider member, string name)
     {
-        if (member == null)
+        if (member is null)
         {
             throw new ArgumentNullException(nameof(member));
         }
