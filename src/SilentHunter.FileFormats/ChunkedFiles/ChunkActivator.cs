@@ -1,37 +1,46 @@
-﻿using System.Reflection;
+﻿#nullable enable
+using System.Reflection;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
 /// <summary>
-/// Represents an activator for creating chunks using <see cref="Activator" />.
+/// Represents an activator for creating chunks without injecting dependencies.
 /// </summary>
 public class ChunkActivator : IChunkActivator
 {
     /// <inheritdoc />
-    public IChunk Create(Type chunkType, object magic)
+    public IChunk Create(Type chunkType, object? magic)
     {
-        if (chunkType == null)
+        if (chunkType is null)
         {
             throw new ArgumentNullException(nameof(chunkType));
         }
 
-        if (magic == null)
+        ConstructorInfo? constructor = GetConstructor(chunkType, Type.EmptyTypes);
+        if (constructor is not null)
         {
-            throw new ArgumentNullException(nameof(magic));
+            return (IChunk)constructor.Invoke(null);
         }
 
-        ConstructorInfo constructor = chunkType.GetConstructor(
+        if (magic is not null)
+        {
+            constructor = GetConstructor(chunkType, [magic.GetType()]);
+            if (constructor is not null)
+            {
+                return (IChunk)constructor.Invoke([magic]);
+            }
+        }
+
+        throw new InvalidOperationException($"No suitable constructor could be found for type '{chunkType}'.");
+    }
+
+    private static ConstructorInfo? GetConstructor(Type chunkType, Type[] argTypes)
+    {
+        return chunkType.GetConstructor(
             BindingFlags.Public | BindingFlags.Instance,
             null,
-            [magic.GetType()],
+            argTypes,
             null
         );
-        if (constructor != null)
-        {
-            return (IChunk)Activator.CreateInstance(chunkType, magic);
-        }
-
-        // Try a parameterless constructor.
-        return (IChunk)Activator.CreateInstance(chunkType);
     }
 }
