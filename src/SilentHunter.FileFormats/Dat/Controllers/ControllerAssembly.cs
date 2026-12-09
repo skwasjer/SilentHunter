@@ -133,33 +133,31 @@ public sealed class ControllerAssembly : IControllerAssembly, IDisposable
         var controllerTypes = profilesWithoutUnknown.ToDictionary(cp => cp, _ => new Dictionary<string, Type>());
 
         IEnumerable<TypeInfo> definedTypes = definedTypesResolver();
-        foreach (TypeInfo typeInfo in definedTypes.Where(t => !t.IsEnum && !t.IsAbstract && !t.IsInterface))
+        foreach (TypeInfo typeInfo in definedTypes.Where(t
+                     => !IsFrameworkType(t) && t is { IsEnum: false, IsAbstract: false, IsInterface: false }))
         {
-            AddOrUpdate(controllerTypes, typeInfo);
+            ValidateNoProperties(typeInfo);
+
+            if (typeInfo.IsController())
+            {
+                AddOrUpdateController(controllerTypes, typeInfo);
+            }
         }
 
         return controllerTypes;
     }
 
-    private static void AddOrUpdate(Dictionary<ControllerProfile, Dictionary<string, Type>> controllerTypes, TypeInfo remoteType)
+    private static void AddOrUpdateController
+    (
+        Dictionary<ControllerProfile, Dictionary<string, Type>> controllerTypes,
+        TypeInfo remoteType
+    )
     {
-        // No properties allowed.
-        if (remoteType.GetProperties(ResolveBindingFlags).Any())
-        {
-            throw new NotSupportedException($"The type '{remoteType.Name}' defines one or more properties which is not supported.");
-        }
-
-        // Check if type is a controller.
-        if (!remoteType.IsController())
-        {
-            return;
-        }
-
         string controllerProfileStr = remoteType.FullName?.Substring(0, 3) ?? string.Empty;
         if (Enum.TryParse(controllerProfileStr, out ControllerProfile profile))
         {
             // Last wins.
-            AddOrUpdate(controllerTypes, profile, remoteType);
+            AddOrUpdateController(controllerTypes, profile, remoteType);
         }
         else
         {
@@ -170,7 +168,12 @@ public sealed class ControllerAssembly : IControllerAssembly, IDisposable
         }
     }
 
-    private static void AddOrUpdate(IDictionary<ControllerProfile, Dictionary<string, Type>> controllerTypes, ControllerProfile profile, Type remoteType)
+    private static void AddOrUpdateController
+    (
+        IDictionary<ControllerProfile, Dictionary<string, Type>> controllerTypes,
+        ControllerProfile profile,
+        Type remoteType
+    )
     {
         if (controllerTypes[profile].ContainsKey(remoteType.Name))
         {
@@ -179,6 +182,25 @@ public sealed class ControllerAssembly : IControllerAssembly, IDisposable
         else
         {
             controllerTypes[profile].Add(remoteType.Name, remoteType);
+        }
+    }
+
+    private static bool IsFrameworkType(TypeInfo typeInfo)
+    {
+        string? typeNamespace = typeInfo.Namespace;
+        return typeNamespace is not null &&
+            (typeNamespace.Equals("System", StringComparison.Ordinal) ||
+            typeNamespace.StartsWith("System.", StringComparison.Ordinal) ||
+            typeNamespace.Equals("Microsoft", StringComparison.Ordinal) ||
+            typeNamespace.StartsWith("Microsoft.", StringComparison.Ordinal));
+    }
+
+    private static void ValidateNoProperties(TypeInfo remoteType)
+    {
+        // No properties allowed.
+        if (remoteType.GetProperties(ResolveBindingFlags).Any())
+        {
+            throw new NotSupportedException($"The type '{remoteType.Name}' defines one or more properties which is not supported.");
         }
     }
 
