@@ -9,6 +9,8 @@
 
     <!-- Ignoring all satelite assemblies from external dependencies to reduce build artifact size. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <NoWarn>$(NoWarn);IDE0040</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MSBuildProjectName)' != 'SilentHunter.Controllers'">
