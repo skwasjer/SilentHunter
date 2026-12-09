@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using System.Drawing;
 using SilentHunter.FileFormats.Extensions;
 using SilentHunter.FileFormats.IO;
@@ -67,7 +68,7 @@ public sealed class OffCharacter : IRawSerializable, ICloneable, IEquatable<OffC
     }
 
     /// <inheritdoc />
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
         return ReferenceEquals(this, obj) || (obj is OffCharacter other && Equals(other));
     }
@@ -77,7 +78,9 @@ public sealed class OffCharacter : IRawSerializable, ICloneable, IEquatable<OffC
     {
         unchecked
         {
+            // ReSharper disable NonReadonlyMemberInGetHashCode
             return (Character.GetHashCode() * 397) ^ BoundingBox.GetHashCode();
+            // ReSharper restore NonReadonlyMemberInGetHashCode
         }
     }
 

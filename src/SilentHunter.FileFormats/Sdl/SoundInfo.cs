@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using SilentHunter.FileFormats.Extensions;
@@ -17,7 +18,10 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
         .GetProperties(BindingFlags.Instance | BindingFlags.Public);
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-    private string _name, _waveName;
+    private string? _name;
+
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    private string? _waveName;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SoundInfo" /> class.
@@ -287,7 +291,7 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
     }
 
     /// <inheritdoc />
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
         return ReferenceEquals(this, obj) || (obj is SoundInfo other && Equals(other));
     }
@@ -298,8 +302,8 @@ public sealed class SoundInfo : IRawSerializable, ICloneable, IEquatable<SoundIn
         unchecked
         {
             // ReSharper disable NonReadonlyMemberInGetHashCode
-            int hashCode = _name != null ? _name.GetHashCode() : 0;
-            hashCode = (hashCode * 397) ^ (_waveName != null ? _waveName.GetHashCode() : 0);
+            int hashCode = _name is not null ? _name.GetHashCode() : 0;
+            hashCode = (hashCode * 397) ^ (_waveName is not null ? _waveName.GetHashCode() : 0);
             hashCode = (hashCode * 397) ^ Is3D.GetHashCode();
             hashCode = (hashCode * 397) ^ Play.GetHashCode();
             hashCode = (hashCode * 397) ^ Loop.GetHashCode();

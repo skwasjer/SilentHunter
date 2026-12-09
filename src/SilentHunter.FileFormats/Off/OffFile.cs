@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿#nullable enable
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Drawing;
 using SilentHunter.FileFormats.Extensions;
@@ -45,7 +46,7 @@ public sealed class OffFile : KeyedCollection<char, OffCharacter>, ISilentHunter
     /// </remarks>
     public async Task LoadAsync(Stream stream, CancellationToken cancellationToken = default)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
@@ -105,7 +106,7 @@ public sealed class OffFile : KeyedCollection<char, OffCharacter>, ISilentHunter
     /// </remarks>
     public async Task SaveAsync(Stream stream, CancellationToken cancellationToken = default)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }

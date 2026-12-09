@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats;
+﻿#nullable enable
+namespace SilentHunter.FileFormats;
 
 /// <summary>
 /// Describes means of loading/saving Silent Hunter files.
@@ -16,7 +17,7 @@ public interface ISilentHunterFile
     /// <remarks>
     /// If loading is canceled or fails, this instance may be cleared or partially populated. Its state should be treated as undefined until a later successful load.
     /// </remarks>
-    public Task LoadAsync(Stream stream, CancellationToken cancellationToken = default);
+    Task LoadAsync(Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Saves to specified <paramref name="stream" />.
@@ -29,7 +30,7 @@ public interface ISilentHunterFile
     /// <remarks>
     /// If saving is canceled or fails, the target stream may contain partial output. The stream is not rolled back and should not be treated as a valid file.
     /// </remarks>
-    public Task SaveAsync(Stream stream, CancellationToken cancellationToken = default);
+    Task SaveAsync(Stream stream, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

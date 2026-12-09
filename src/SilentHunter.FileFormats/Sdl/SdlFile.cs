@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿#nullable enable
+using System.Collections.ObjectModel;
 
 using SilentHunter.FileFormats.IO;
 
@@ -39,7 +40,7 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
     /// </remarks>
     public async Task LoadAsync(Stream stream, CancellationToken cancellationToken = default)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
@@ -97,7 +98,7 @@ public sealed class SdlFile : KeyedCollection<string, SoundInfo>, ISilentHunterF
     /// </remarks>
     public async Task SaveAsync(Stream stream, CancellationToken cancellationToken = default)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
