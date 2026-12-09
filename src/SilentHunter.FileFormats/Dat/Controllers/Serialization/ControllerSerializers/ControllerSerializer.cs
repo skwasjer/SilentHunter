@@ -91,7 +91,7 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
         foreach (FieldInfo field in fields)
         {
             var ctx = new ControllerSerializationContext(field, serializationContext.Controller);
-            object value = DeserializeField(reader, ctx);
+            object? value = DeserializeField(reader, ctx);
             // We have our value, set it.
             field.SetValue(instance, value);
         }
@@ -102,12 +102,12 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
     /// </summary>
     /// <param name="reader">The reader to deserialize from.</param>
     /// <param name="serializationContext">The serialization context.</param>
-    protected virtual object DeserializeField(BinaryReader reader, ControllerSerializationContext serializationContext)
+    protected virtual object? DeserializeField(BinaryReader reader, ControllerSerializationContext serializationContext)
     {
         return ReadField(reader, serializationContext);
     }
 
-    object IControllerFieldSerializer.ReadField(BinaryReader reader, ControllerSerializationContext serializationContext)
+    object? IControllerFieldSerializer.ReadField(BinaryReader reader, ControllerSerializationContext serializationContext)
     {
         return ReadField(reader, serializationContext);
     }
@@ -117,14 +117,15 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
     /// </summary>
     /// <param name="reader">The reader to deserialize from.</param>
     /// <param name="serializationContext">The serialization context.</param>
-    protected virtual object ReadField(BinaryReader reader, ControllerSerializationContext serializationContext)
+    protected virtual object? ReadField(BinaryReader reader, ControllerSerializationContext serializationContext)
     {
-        object retVal;
+        object? retVal;
 
         if (serializationContext.Type.IsControllerOrObject())
         {
             // Create a new instance of this type.
-            retVal = Activator.CreateInstance(serializationContext.Type);
+            retVal = Activator.CreateInstance(serializationContext.Type)
+                ?? throw new InvalidOperationException($"Unable to create an instance of '{serializationContext.Type.FullName}'.");
 
             DeserializeFields(reader, serializationContext, retVal);
         }
@@ -170,7 +171,7 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
         SerializeFields(writer, serializationContext, instance);
     }
 
-    private void SerializeFields(BinaryWriter writer, ControllerSerializationContext serializationContext, object instance)
+    private void SerializeFields(BinaryWriter writer, ControllerSerializationContext serializationContext, object? instance)
     {
         if (writer is null)
         {
@@ -186,7 +187,7 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
         foreach (FieldInfo field in fields)
         {
             var ctx = new ControllerSerializationContext(field, serializationContext.Controller);
-            object value = field.GetValue(instance);
+            object? value = field.GetValue(instance);
             SerializeField(writer, ctx, value);
         }
     }
@@ -197,12 +198,12 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
     /// <param name="writer">The writer to serialize to.</param>
     /// <param name="serializationContext">The serialization context.</param>
     /// <param name="value">The value to serialize.</param>
-    protected virtual void SerializeField(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    protected virtual void SerializeField(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
         WriteField(writer, serializationContext, value);
     }
 
-    void IControllerFieldSerializer.WriteField(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    void IControllerFieldSerializer.WriteField(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
         WriteField(writer, serializationContext, value);
     }
@@ -213,7 +214,7 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
     /// <param name="writer">The writer to serialize to.</param>
     /// <param name="serializationContext">The serialization context.</param>
     /// <param name="value">The value to serialize.</param>
-    protected virtual void WriteField(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    protected virtual void WriteField(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
         if (serializationContext.Type.IsControllerOrObject())
         {
@@ -225,19 +226,18 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
         }
     }
 
-    private object ReadValue(BinaryReader reader, ControllerSerializationContext ctx)
+    private object? ReadValue(BinaryReader reader, ControllerSerializationContext ctx)
     {
         IControllerValueSerializer? serializer = _serializers.FirstOrDefault(s => s.IsSupported(ctx));
-        object? result = serializer?.Deserialize(reader, ctx);
-        if (result is null)
+        if (serializer is null)
         {
             throw new NotImplementedException($"The specified type '{ctx.Type.FullName}' is not supported or implemented.");
         }
 
-        return result;
+        return serializer.Deserialize(reader, ctx);
     }
 
-    private void WriteValue(BinaryWriter writer, ControllerSerializationContext ctx, object value)
+    private void WriteValue(BinaryWriter writer, ControllerSerializationContext ctx, object? value)
     {
         IControllerValueSerializer? serializer = _serializers.FirstOrDefault(s => s.IsSupported(ctx));
         if (serializer is null)

@@ -83,4 +83,32 @@ public class StringValueSerializerTests
         actual.Should().Be(expectedDeserialized);
         ms.Should().BeEof();
     }
+
+    [Fact]
+    public void ReadField_should_return_null_when_null_terminated_string_is_at_end_of_stream()
+    {
+        using var stream = new MemoryStream();
+        using var reader = new BinaryReader(stream, FileEncoding.Default);
+        var sut = (IControllerFieldSerializer)new ControllerSerializer();
+
+        // Act
+        object? value = sut.ReadField(reader, _serializationContext);
+
+        // Assert
+        value.Should().BeNull();
+    }
+
+    [Fact]
+    public void WriteField_should_write_no_bytes_for_null_terminated_string()
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream, FileEncoding.Default);
+        var sut = (IControllerFieldSerializer)new ControllerSerializer();
+
+        // Act
+        sut.WriteField(writer, _serializationContext, null);
+
+        // Assert
+        stream.ToArray().Should().BeEmpty();
+    }
 }

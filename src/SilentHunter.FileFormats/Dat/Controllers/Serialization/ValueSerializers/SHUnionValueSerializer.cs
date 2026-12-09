@@ -26,8 +26,13 @@ public class SHUnionValueSerializer : IControllerValueSerializer
     }
 
     /// <inheritdoc />
-    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
         SHUnionPropertyCache propertyCache = GetCachedProperties(serializationContext.Type);
         writer.WriteStruct(propertyCache.ValueProperty.GetValue(value, null));
     }

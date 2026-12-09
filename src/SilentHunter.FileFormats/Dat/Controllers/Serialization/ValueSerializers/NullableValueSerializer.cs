@@ -17,13 +17,13 @@ public class NullableValueSerializer : IControllerValueSerializer
     /// <inheritdoc />
     public bool IsSupported(ControllerSerializationContext context)
     {
-        return Nullable.GetUnderlyingType(context.Type) != null;
+        return Nullable.GetUnderlyingType(context.Type) is not null;
     }
 
     /// <inheritdoc />
-    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
-        if (value == null)
+        if (value is null)
         {
             // TODO: check if null we can actually write...
             return;
@@ -33,14 +33,15 @@ public class NullableValueSerializer : IControllerValueSerializer
     }
 
     /// <inheritdoc />
-    public object Deserialize(BinaryReader reader, ControllerSerializationContext serializationContext)
+    public object? Deserialize(BinaryReader reader, ControllerSerializationContext serializationContext)
     {
-        Type underlyingType = Nullable.GetUnderlyingType(serializationContext.Type);
+        Type underlyingType = Nullable.GetUnderlyingType(serializationContext.Type)
+            ?? throw new InvalidOperationException($"Type {serializationContext.Type.FullName} is not a nullable type.");
 
         var innerContext = new ControllerSerializationContext(underlyingType, serializationContext.Controller);
-        IControllerValueSerializer serializer = _serializers.FirstOrDefault(s => s.IsSupported(innerContext));
+        IControllerValueSerializer? serializer = _serializers.FirstOrDefault(s => s.IsSupported(innerContext));
 
-        return serializer != null
+        return serializer is not null
             ? serializer.Deserialize(reader, serializationContext)
             : reader.ReadStruct(underlyingType);
     }

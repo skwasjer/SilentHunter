@@ -31,9 +31,9 @@ public class ListValueSerializer : IControllerValueSerializer
     }
 
     /// <inheritdoc />
-    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
-        var list = (IList)value;
+        var list = (IList)(value ?? throw new ArgumentNullException(nameof(value)));
 
         Type[] typeArgs = serializationContext.Type.GetGenericArguments();
         Type elementType = typeArgs[0];
@@ -45,7 +45,7 @@ public class ListValueSerializer : IControllerValueSerializer
             writer.Write(unchecked((ushort)list.Count));
         }
 
-        foreach (object item in list)
+        foreach (object? item in list)
         {
             _controllerFieldSerializer.WriteField(writer, innerContext, item);
         }

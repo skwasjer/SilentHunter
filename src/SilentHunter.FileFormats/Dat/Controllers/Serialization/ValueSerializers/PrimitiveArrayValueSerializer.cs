@@ -14,8 +14,13 @@ public class PrimitiveArrayValueSerializer : IControllerValueSerializer
     }
 
     /// <inheritdoc />
-    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
         if (value is byte[] byteArray)
         {
             // Slightly more efficient to write directly.
