@@ -16,7 +16,7 @@ public abstract class StateMachineController : Controller
     /// <summary>
     /// The name that this StateMachineClass controller can be referenced by.
     /// </summary>
-    public string GraphName;
+    public string GraphName = string.Empty;
 
     /// <summary>
     /// Unknown field, but always seems to be the same.
@@ -39,5 +39,5 @@ public abstract class StateMachineController : Controller
     /// <summary>
     /// A list of state entries that make up the state (behavior) of a character or object.
     /// </summary>
-    public List<StateMachineEntry> StateEntries;
+    public List<StateMachineEntry> StateEntries = [];
 }
