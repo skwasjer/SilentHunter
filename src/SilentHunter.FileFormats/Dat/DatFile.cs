@@ -246,7 +246,7 @@ public partial class DatFile : ChunkFile<DatChunk>, ISilentHunterFile<DatChunk>
     /// <returns>The created chunk instance.</returns>
     public virtual object CreateChunk(Magics magic)
     {
-        Type chunkType = _chunkResolver.Resolve(magic);
+        Type? chunkType = _chunkResolver.Resolve(magic);
         if (chunkType is null)
         {
             throw new ArgumentException($"No chunk type registered for specified magic ({magic}).");
