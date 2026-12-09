@@ -83,6 +83,16 @@ namespace SilentHunter.FileFormats.Dat.Controllers
         }
 
         [Fact]
+        public void Should_reject_non_controller_types_that_define_properties()
+        {
+            Action act = () => CreateSut(typeof(NonControllerWithProperty));
+
+            act.Should()
+                .Throw<NotSupportedException>()
+                .WithMessage($"The type '{nameof(NonControllerWithProperty)}' defines one or more properties which is not supported.");
+        }
+
+        [Fact]
         public void Should_load_help_text_from_the_in_memory_file_system()
         {
             var fileSystem = new MockFileSystem();
@@ -188,6 +198,11 @@ namespace ControllerAssemblyTestTypes
     }
 
     public sealed class NonController;
+
+    public sealed class NonControllerWithProperty
+    {
+        public int Value { get; set; }
+    }
 
     public sealed class ControllerWithProperty : Controller
     {
