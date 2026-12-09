@@ -61,27 +61,16 @@ public sealed class ControllerAssembly : IControllerAssembly, IDisposable
         (HelpText as IDisposable)?.Dispose();
     }
 
-    /// <summary>
-    /// Gets the assembly.
-    /// </summary>
+    /// <inheritdoc />
     public Assembly Assembly { get; } = null!;
 
-    /// <summary>
-    /// Gets the controller types per SH-profile.
-    /// </summary>
+    /// <inheritdoc />
     public IReadOnlyDictionary<ControllerProfile, Dictionary<string, Type>> Controllers { get; }
 
-    /// <summary>
-    /// Gets the help text (documentation) helper.
-    /// </summary>
+    /// <inheritdoc />
     public IControllerAssemblyHelpText HelpText { get; private set; } = null!;
 
-    /// <summary>
-    /// Gets a controller type by <paramref name="controllerName" /> and <paramref name="profile" />.
-    /// </summary>
-    /// <param name="controllerName">The controller name.</param>
-    /// <param name="profile">The SH-profile.</param>
-    /// <param name="controllerType">Returns the controller type.</param>
+    /// <inheritdoc />
     public bool TryGetControllerType(string controllerName, ControllerProfile profile, [NotNullWhen(true)] out Type? controllerType)
     {
         if (Controllers.TryGetValue(profile, out Dictionary<string, Type> ctrls) && ctrls.TryGetValue(controllerName, out controllerType))
@@ -93,11 +82,7 @@ public sealed class ControllerAssembly : IControllerAssembly, IDisposable
         return false;
     }
 
-    /// <summary>
-    /// Get the controller type for each profile that matches the <paramref name="controllerName" />.
-    /// </summary>
-    /// <param name="controllerName">The controller name.</param>
-    /// <returns>All controller types that contain the controller by name.</returns>
+    /// <inheritdoc />
     public IEnumerable<Type> GetControllerTypesByName(string controllerName)
     {
         IEnumerable<ControllerProfile> profiles = GetControllerProfilesByName(controllerName);
@@ -107,11 +92,7 @@ public sealed class ControllerAssembly : IControllerAssembly, IDisposable
             .Select(c => c.Value);
     }
 
-    /// <summary>
-    /// Get each controller profile that contains the <paramref name="controllerName" />.
-    /// </summary>
-    /// <param name="controllerName">The controller name.</param>
-    /// <returns>All profiles that contain the controller by name.</returns>
+    /// <inheritdoc />
     public IEnumerable<ControllerProfile> GetControllerProfilesByName(string controllerName)
     {
         return Enum

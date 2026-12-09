@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 
 namespace SilentHunter.FileFormats.Dat.Controllers;
 
@@ -7,6 +8,11 @@ namespace SilentHunter.FileFormats.Dat.Controllers;
 /// </summary>
 public interface IControllerAssembly
 {
+    /// <summary>
+    /// Gets the assembly.
+    /// </summary>
+    Assembly Assembly { get; }
+
     /// <summary>
     /// Gets the controller types per SH-profile.
     /// </summary>
