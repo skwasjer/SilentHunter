@@ -1,4 +1,7 @@
-﻿namespace SilentHunter.FileFormats.IO;
+﻿#nullable enable
+using System.Diagnostics.CodeAnalysis;
+
+namespace SilentHunter.FileFormats.IO;
 
 /// <summary>
 /// Wraps a stream into a specific isolated region.
@@ -172,7 +175,7 @@ public class RegionStream : Stream
     /// <inheritdoc />
     public override int Read(byte[] buffer, int offset, int count)
     {
-        if (IsReadArgsInvalid(buffer, offset, count, out Exception ex))
+        if (IsReadArgsInvalid(buffer, offset, count, out Exception? ex))
         {
             throw ex;
         }
@@ -195,7 +198,7 @@ public class RegionStream : Stream
     /// <inheritdoc />
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
     {
-        if (IsReadArgsInvalid(buffer, offset, count, out Exception ex))
+        if (IsReadArgsInvalid(buffer, offset, count, out Exception? ex))
         {
             throw ex;
         }
@@ -309,7 +312,7 @@ public class RegionStream : Stream
     /// <exception cref="T:System.ObjectDisposedException"><see cref="M:System.IO.Stream.Write(System.Byte[],System.Int32,System.Int32)" /> was called after the stream was closed.</exception>
     public override void Write(byte[] buffer, int offset, int count)
     {
-        if (IsWriteArgsInvalid(buffer, offset, count, out Exception ex))
+        if (IsWriteArgsInvalid(buffer, offset, count, out Exception? ex))
         {
             throw ex;
         }
@@ -320,7 +323,7 @@ public class RegionStream : Stream
     /// <inheritdoc />
     public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
     {
-        if (IsWriteArgsInvalid(buffer, offset, count, out Exception ex))
+        if (IsWriteArgsInvalid(buffer, offset, count, out Exception? ex))
         {
             throw ex;
         }
@@ -340,7 +343,7 @@ public class RegionStream : Stream
         base.Dispose(disposing);
     }
 
-    private bool IsReadArgsInvalid(byte[] buffer, int offset, int count, out Exception ex)
+    private bool IsReadArgsInvalid(byte[] buffer, int offset, int count, [NotNullWhen(true)] out Exception? ex)
     {
         ex = null;
         if (IsArgsInvalid(buffer, offset, count, out ex))
@@ -356,7 +359,7 @@ public class RegionStream : Stream
         return ex is not null;
     }
 
-    private bool IsWriteArgsInvalid(byte[] buffer, int offset, int count, out Exception ex)
+    private bool IsWriteArgsInvalid(byte[] buffer, int offset, int count, [NotNullWhen(true)] out Exception? ex)
     {
         ex = null;
         if (IsArgsInvalid(buffer, offset, count, out ex))
@@ -376,13 +379,14 @@ public class RegionStream : Stream
         return ex is not null;
     }
 
-    private bool IsArgsInvalid(byte[] buffer, int offset, int count, out Exception ex)
+    private bool IsArgsInvalid(byte[] buffer, int offset, int count, [NotNullWhen(true)] out Exception? ex)
     {
         ex = null;
         if (_disposed)
         {
             ex = new ObjectDisposedException(GetType().Name);
         }
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         else if (buffer is null)
         {
             ex = new ArgumentNullException(nameof(buffer));

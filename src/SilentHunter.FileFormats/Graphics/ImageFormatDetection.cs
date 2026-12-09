@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats.Graphics;
+﻿#nullable enable
+namespace SilentHunter.FileFormats.Graphics;
 
 /// <summary>
 /// Provides a way to detect image format.
@@ -35,7 +36,7 @@ public class ImageFormatDetection
     /// <exception cref="ArgumentException">Thrown when <paramref name="stream" /> is not readable or seekable.</exception>
     public ImageFormat GetFormat(Stream stream)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
@@ -51,13 +52,13 @@ public class ImageFormatDetection
         }
 
         long currentPos = stream.Position;
-        string formatStr = null;
+        string? formatStr = null;
         foreach (IImageFormatDetector detector in Detectors)
         {
             try
             {
                 formatStr = detector.GetImageFormat(stream);
-                if (formatStr != null)
+                if (formatStr is not null)
                 {
                     break;
                 }

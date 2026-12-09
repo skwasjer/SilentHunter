@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿#nullable enable
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SilentHunter.Controllers;
 using SilentHunter.FileFormats.ChunkedFiles;
@@ -20,6 +21,16 @@ public static class ServiceCollectionExtensions
     /// <param name="configurer">The configurer.</param>
     public static IServiceCollection AddSilentHunterParsers(this IServiceCollection services, Action<SilentHunterParsersConfigurer> configurer)
     {
+        if (services is null)
+        {
+            throw new ArgumentNullException(nameof(services));
+        }
+
+        if (configurer is null)
+        {
+            throw new ArgumentNullException(nameof(configurer));
+        }
+
         var c = new SilentHunterParsersConfigurer(services);
         configurer(c);
 

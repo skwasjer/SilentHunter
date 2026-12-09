@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿#nullable enable
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using SilentHunter.FileFormats.Extensions;
@@ -11,7 +12,7 @@ namespace SilentHunter.FileFormats.Graphics;
 public class TgaImageFormatDetector : IImageFormatDetector
 {
     /// <inheritdoc />
-    public string GetImageFormat(Stream stream)
+    public string? GetImageFormat(Stream stream)
     {
         try
         {

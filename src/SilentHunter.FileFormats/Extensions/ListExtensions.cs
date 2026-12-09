@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats.Extensions;
+﻿#nullable enable
+namespace SilentHunter.FileFormats.Extensions;
 
 internal static class ListExtensions
 {
