@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats.Extensions;
+﻿#nullable enable
+namespace SilentHunter.FileFormats.Extensions;
 
 internal static class Traverse
 {
@@ -6,7 +7,7 @@ internal static class Traverse
         where T : class
     {
         T item = first;
-        while (item != null)
+        while (item is not null)
         {
             yield return item;
 

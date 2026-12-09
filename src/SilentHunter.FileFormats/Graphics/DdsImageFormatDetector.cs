@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats.Graphics;
+﻿#nullable enable
+namespace SilentHunter.FileFormats.Graphics;
 
 /// <summary>
 /// A DDS image format detector.
@@ -8,7 +9,7 @@ public class DdsImageFormatDetector : IImageFormatDetector
     private const int DdsMagic = 0x20534444;
 
     /// <inheritdoc />
-    public string GetImageFormat(Stream stream)
+    public string? GetImageFormat(Stream stream)
     {
         const int magicSize = 4;
         byte[] buffer = new byte[magicSize];

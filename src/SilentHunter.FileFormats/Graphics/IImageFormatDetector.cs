@@ -1,4 +1,5 @@
-﻿namespace SilentHunter.FileFormats.Graphics;
+﻿#nullable enable
+namespace SilentHunter.FileFormats.Graphics;
 
 /// <summary>
 /// Determines if an image is a DDS image.
@@ -10,5 +11,5 @@ public interface IImageFormatDetector
     /// </summary>
     /// <param name="stream">The stream to get the image format from.</param>
     /// <returns>An image format identifier or <see langword="null" /> if not supported.</returns>
-    public string GetImageFormat(Stream stream);
+    public string? GetImageFormat(Stream stream);
 }

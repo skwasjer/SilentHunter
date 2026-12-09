@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿#nullable enable
+using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
 
@@ -31,7 +32,7 @@ internal static class BinaryWriterExtensions
     [SecuritySafeCritical]
     public static void Write(this BinaryWriter writer, string value, int fixedLength, char padWith = '\0')
     {
-        if (value == null)
+        if (value is null)
         {
             throw new ArgumentNullException(nameof(value));
         }
@@ -53,7 +54,7 @@ internal static class BinaryWriterExtensions
     [SecuritySafeCritical]
     public static void Write(this BinaryWriter writer, string value, bool lengthPrefixed)
     {
-        if (value == null)
+        if (value is null)
         {
             throw new ArgumentNullException(nameof(value));
         }
@@ -80,7 +81,7 @@ internal static class BinaryWriterExtensions
     [SecuritySafeCritical]
     public static void Write(this BinaryWriter writer, string value, char terminatingCharacter)
     {
-        if (value == null)
+        if (value is null)
         {
             throw new ArgumentNullException(nameof(value));
         }
@@ -97,7 +98,7 @@ internal static class BinaryWriterExtensions
     [SecuritySafeCritical]
     public static void WriteStruct(this BinaryWriter writer, object value)
     {
-        if (value == null)
+        if (value is null)
         {
             throw new ArgumentNullException(nameof(value));
         }

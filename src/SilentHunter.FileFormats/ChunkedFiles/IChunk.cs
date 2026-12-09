@@ -1,4 +1,5 @@
-﻿using SilentHunter.FileFormats.IO;
+﻿#nullable enable
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
@@ -22,7 +23,7 @@ public interface IChunk : IRawSerializable
     /// <summary>
     /// Gets or sets the parent file.
     /// </summary>
-    public IChunkFile ParentFile { get; set; }
+    public IChunkFile? ParentFile { get; set; }
 }
 
 /// <summary>

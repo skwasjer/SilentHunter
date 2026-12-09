@@ -1,4 +1,5 @@
-﻿using SilentHunter.FileFormats.IO;
+﻿#nullable enable
+using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 
@@ -36,7 +37,7 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     /// </summary>
     object IChunk.Magic
     {
-        get => Magic;
+        get => Magic ?? throw new InvalidOperationException("Magic is null.");
         set => Magic = (TMagic)value;
     }
 
@@ -64,7 +65,7 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     /// <summary>
     /// Gets or sets the parent file.
     /// </summary>
-    public IChunkFile ParentFile { get; set; }
+    public IChunkFile? ParentFile { get; set; }
 
     /// <summary>
     /// Returns a string that represents the current object.
@@ -74,7 +75,7 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     /// </returns>
     public override string ToString()
     {
-        return string.Format("{0}: magic={1}, size={2}", GetType().Name, Magic, Size);
+        return $"{GetType().Name}: magic={Magic}, size={Size}";
     }
 
     /// <summary>
@@ -84,7 +85,7 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     {
         get;
         private set;
-    }
+    } = [];
 
     /// <summary>
     /// Deserializes the implemented class from specified <paramref name="stream" />.
@@ -96,12 +97,14 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
         cancellationToken.ThrowIfCancellationRequested();
 
         _size = stream.Length - stream.Position;
-        byte[] buffer = Bytes = new byte[_size];
         if (_size == 0)
         {
+            Bytes = [];
             return Task.CompletedTask;
         }
 
+        byte[] buffer = new byte[_size];
+        Bytes = buffer;
         return stream.ReadExactlyAsync(buffer, (int)_size, cancellationToken).AsTask();
     }
 
@@ -114,7 +117,7 @@ public abstract class Chunk<TMagic> : IChunk<TMagic>
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (Bytes is null || Bytes.Length == 0)
+        if (Bytes.Length == 0)
         {
             return Task.CompletedTask;
         }

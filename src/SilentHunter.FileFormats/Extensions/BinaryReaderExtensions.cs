@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿#nullable enable
+using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
 
@@ -48,7 +49,7 @@ internal static class BinaryReaderExtensions
         }
 
         // If the type is enum, we have to deserialize using underlying type.
-        Type enumType = null;
+        Type? enumType = null;
         if (targetType.IsEnum)
         {
             enumType = targetType;
@@ -60,7 +61,7 @@ internal static class BinaryReaderExtensions
         object value = ReadStruct(reader, targetType, structSize);
 
         // If enum, cast back to the enum type.
-        if (enumType != null)
+        if (enumType is not null)
         {
             value = Enum.ToObject(enumType, value);
         }
@@ -199,7 +200,7 @@ internal static class BinaryReaderExtensions
     [SecuritySafeCritical]
     public static string ReadString(this BinaryReader reader, string terminatingString)
     {
-        if (terminatingString == null)
+        if (terminatingString is null)
         {
             throw new ArgumentNullException(nameof(terminatingString));
         }
