@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats.ChunkedFiles;
+﻿namespace SilentHunter.FileFormats.ChunkedFiles;
 
 /// <summary>
 /// Resolves a chunk type by a magic.

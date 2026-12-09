@@ -91,12 +91,10 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     /// </summary>
     public override long Size { get => _size; }
 
-    private List<UnknownChunkData> _unknownData;
-
     /// <summary>
     /// Gets the unknown data.
     /// </summary>
-    public List<UnknownChunkData> UnknownData { get => _unknownData ?? (_unknownData = new List<UnknownChunkData>()); }
+    public List<UnknownChunkData> UnknownData { get => field ??= []; }
 
     /// <summary>
     /// Deserializes the chunk. Note that the first 12 bytes (type, subtype and chunk size) are already read by the base class. Inheritors can override the default behavior, which is nothing more then reading all data, and caching it for later (ie. for serialization).
@@ -235,7 +233,7 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     public virtual object Clone()
     {
         using var ms = new MemoryStream();
-        var datFile = (DatFile)ParentFile;
+        DatFile datFile = (DatFile?)ParentFile ?? throw new InvalidOperationException("Cloning requires the chunk to be attached to a file.");
         using (ChunkWriter<DatFile.Magics, DatChunk> writer = datFile.CreateWriter(ms))
         {
             writer.WriteAsync(this, CancellationToken.None).GetAwaiter().GetResult();
@@ -245,7 +243,7 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
 
         using (ChunkReader<DatFile.Magics, DatChunk> reader = datFile.CreateReader(ms))
         {
-            return reader.ReadAsync(CancellationToken.None).GetAwaiter().GetResult();
+            return reader.ReadAsync(CancellationToken.None).GetAwaiter().GetResult()!;
         }
     }
 
@@ -282,6 +280,7 @@ public class DatChunk : Chunk<DatFile.Magics>, IChunk<DatFile.Magics>, ICloneabl
     /// <param name="data">The value.</param>
     /// <param name="description">The description of it, if any</param>
     protected void PushUnknownData<T>(long absoluteOffset, long relativeOffset, T data, string description)
+        where T : notnull
     {
         UnknownData.Add(new UnknownChunkData(absoluteOffset, relativeOffset, data, description));
     }

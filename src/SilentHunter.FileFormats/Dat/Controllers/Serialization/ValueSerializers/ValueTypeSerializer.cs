@@ -14,9 +14,9 @@ public class ValueTypeSerializer : IControllerValueSerializer
     }
 
     /// <inheritdoc />
-    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
-        writer.WriteStruct(value);
+        writer.WriteStruct(value ?? throw new ArgumentNullException(nameof(value)));
     }
 
     /// <inheritdoc />

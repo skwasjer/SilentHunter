@@ -113,4 +113,32 @@ public class FixedStringValueSerializerTests
         // Assert
         act.Should().Throw<SilentHunterParserException>();
     }
+
+    [Fact]
+    public void WriteField_should_write_zero_padded_fixed_string_for_null_value()
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream, FileEncoding.Default);
+        var sut = (IControllerFieldSerializer)new ControllerSerializer();
+
+        // Act
+        sut.WriteField(writer, _serializationContext, null);
+
+        // Assert
+        FileEncoding.Default.GetString(stream.ToArray()).Should().Be(new string('\0', 10));
+    }
+
+    [Fact]
+    public void ReadField_should_return_empty_string_for_zero_padded_fixed_string()
+    {
+        using var stream = new MemoryStream(FileEncoding.Default.GetBytes(new string('\0', 10)));
+        using var reader = new BinaryReader(stream, FileEncoding.Default);
+        var sut = (IControllerFieldSerializer)new ControllerSerializer();
+
+        // Act
+        object? value = sut.ReadField(reader, _serializationContext);
+
+        // Assert
+        value.Should().Be(string.Empty);
+    }
 }

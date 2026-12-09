@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats.Graphics;
+﻿namespace SilentHunter.FileFormats.Graphics;
 
 /// <summary>
 /// Determines if an image is a DDS image.

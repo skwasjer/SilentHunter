@@ -24,13 +24,13 @@ public class StateMachineCondition
     /// The expression to evaluate.
     /// </summary>
     [AutoCompleteList(@"Cfg\StateMachineClass_Conditions.txt")]
-    public string Expression;
+    public string Expression = string.Empty;
 
     /// <summary>
     /// The value that the expression must evaluate to, to be true. Can be empty if the condition is a boolean evaluation, ie. 'true', 'OnCollision'.
     /// </summary>
     [AutoCompleteList(@"Cfg\Commands.txt")]
-    public string Value;
+    public string Value = string.Empty;
 
     /// <summary>
     /// The state entry to jump to when this condition is met. The jump is performed in the next game state update.
@@ -40,7 +40,7 @@ public class StateMachineCondition
     /// <summary>
     /// A list of actions to perform when the condition is met.
     /// </summary>
-    public List<StateMachineAction> Actions = new();
+    public List<StateMachineAction> Actions = [];
 
     /// <summary>
     /// Returns a string that represents the current object.

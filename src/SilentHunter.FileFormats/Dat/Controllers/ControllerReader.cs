@@ -1,5 +1,4 @@
-﻿#nullable enable
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Reflection;
 using SilentHunter.Controllers;
 using SilentHunter.Controllers.Decoration;

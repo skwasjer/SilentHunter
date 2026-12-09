@@ -44,6 +44,7 @@ public class MeshAnimationControllerSerializer : IControllerSerializer
             mac.CompressedFrames.Add(cv);
         }
 
+        mac.Unknown0 = null;
         if (stream.Position != stream.Length)
         {
             mac.Unknown0 = reader.ReadBytes((int)(stream.Length - stream.Position));

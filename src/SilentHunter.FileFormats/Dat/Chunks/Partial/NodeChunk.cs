@@ -1,5 +1,4 @@
-﻿#nullable enable
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Numerics;
 using SilentHunter.FileFormats.Extensions;
 using SilentHunter.FileFormats.IO;

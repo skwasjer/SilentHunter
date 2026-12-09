@@ -1,5 +1,4 @@
-﻿#nullable enable
-using SilentHunter.FileFormats.IO;
+﻿using SilentHunter.FileFormats.IO;
 
 namespace SilentHunter.FileFormats.ChunkedFiles;
 

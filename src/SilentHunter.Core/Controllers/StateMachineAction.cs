@@ -23,12 +23,12 @@ public class StateMachineAction
     /// <summary>
     /// The name or command of the action.
     /// </summary>
-    public string Name;
+    public string Name = string.Empty;
 
     /// <summary>
     /// The value or parameters to perform the action with.
     /// </summary>
-    public string Value;
+    public string Value = string.Empty;
 
     /// <summary>
     /// Returns a string that represents the current object.

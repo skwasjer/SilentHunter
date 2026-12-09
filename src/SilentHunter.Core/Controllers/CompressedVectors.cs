@@ -18,5 +18,5 @@ public class CompressedVectors
     /// <summary>
     /// The list of compressed vectors.
     /// </summary>
-    public List<short> Vectors;
+    public List<short> Vectors = [];
 }

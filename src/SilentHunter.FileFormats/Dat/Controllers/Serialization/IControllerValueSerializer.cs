@@ -18,7 +18,7 @@ public interface IControllerValueSerializer
     /// <param name="reader">The reader to read from.</param>
     /// <param name="serializationContext">The context describing the type and name of the field to read.</param>
     /// <returns>The value that was read.</returns>
-    public object Deserialize(BinaryReader reader, ControllerSerializationContext serializationContext);
+    public object? Deserialize(BinaryReader reader, ControllerSerializationContext serializationContext);
 
     /// <summary>
     /// Serializes a field and value to the <paramref name="writer" /> using the specified <paramref name="serializationContext" />.
@@ -26,5 +26,5 @@ public interface IControllerValueSerializer
     /// <param name="writer">The writer to write to.</param>
     /// <param name="serializationContext">The context describing the type and name of the field to read.</param>
     /// <param name="value">The value to serialize.</param>
-    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object value);
+    public void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value);
 }

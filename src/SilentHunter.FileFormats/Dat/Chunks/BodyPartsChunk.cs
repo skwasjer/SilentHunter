@@ -1,5 +1,4 @@
-﻿#nullable enable
-using SilentHunter.FileFormats.Extensions;
+﻿using SilentHunter.FileFormats.Extensions;
 
 namespace SilentHunter.FileFormats.Dat.Chunks;
 

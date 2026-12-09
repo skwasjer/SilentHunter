@@ -7,10 +7,10 @@ internal sealed class ControllerSerializerResolver
     [DebuggerDisplay("{ControllerType.Name,nq}, HasInstance = {_instance != null,nq}")]
     public sealed class Mapping
     {
-        private IControllerSerializer _instance;
-        private Func<IControllerSerializer> _implementationFactory;
+        private IControllerSerializer? _instance;
+        private Func<IControllerSerializer>? _implementationFactory;
 
-        public Type ControllerType { get; set; }
+        public Type ControllerType { get; set; } = null!;
         public Func<IControllerSerializer> ImplementationFactory
         {
             set => _implementationFactory = value;
@@ -18,7 +18,12 @@ internal sealed class ControllerSerializerResolver
 
         public IControllerSerializer GetOrCreate()
         {
-            return _instance ?? (_instance = _implementationFactory());
+            if (_implementationFactory is null)
+            {
+                throw new InvalidOperationException($"No serializer registered for controller type {ControllerType.FullName}.");
+            }
+
+            return _instance ??= _implementationFactory();
         }
     }
 
@@ -26,23 +31,23 @@ internal sealed class ControllerSerializerResolver
 
     public ControllerSerializerResolver(IEnumerable<Mapping> mappings)
     {
-        if (mappings == null)
+        if (mappings is null)
         {
             throw new ArgumentNullException(nameof(mappings));
         }
 
-        _serializerMappings = mappings.ToList();
+        _serializerMappings = [.. mappings];
     }
 
     public IControllerSerializer GetSerializer(Type controllerType)
     {
-        if (controllerType == null)
+        if (controllerType is null)
         {
             throw new ArgumentNullException(nameof(controllerType));
         }
 
-        Mapping mapping = _serializerMappings.FirstOrDefault(m => m.ControllerType.IsAssignableFrom(controllerType));
-        if (mapping != null)
+        Mapping? mapping = _serializerMappings.FirstOrDefault(m => m.ControllerType.IsAssignableFrom(controllerType));
+        if (mapping is not null)
         {
             return mapping.GetOrCreate();
         }

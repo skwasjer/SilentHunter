@@ -12,9 +12,9 @@ public abstract class ControllerValueSerializer<T> : IControllerValueSerializer
         return context.Type == typeof(T);
     }
 
-    void IControllerValueSerializer.Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    void IControllerValueSerializer.Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
-        Serialize(writer, serializationContext, (T)value);
+        Serialize(writer, serializationContext, (T)value!);
     }
 
     /// <summary>
@@ -25,7 +25,7 @@ public abstract class ControllerValueSerializer<T> : IControllerValueSerializer
     /// <param name="value">The value to serialize.</param>
     public abstract void Serialize(BinaryWriter writer, ControllerSerializationContext serializationContext, T value);
 
-    object IControllerValueSerializer.Deserialize(BinaryReader reader, ControllerSerializationContext serializationContext)
+    object? IControllerValueSerializer.Deserialize(BinaryReader reader, ControllerSerializationContext serializationContext)
     {
         return Deserialize(reader, serializationContext);
     }

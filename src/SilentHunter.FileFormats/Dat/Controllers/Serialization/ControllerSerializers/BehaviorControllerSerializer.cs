@@ -38,11 +38,11 @@ public class BehaviorControllerSerializer : ControllerSerializer
     }
 
     /// <inheritdoc />
-    protected override object DeserializeField(BinaryReader reader, ControllerSerializationContext serializationContext)
+    protected override object? DeserializeField(BinaryReader reader, ControllerSerializationContext serializationContext)
     {
-        object value = base.DeserializeField(reader, serializationContext);
+        object? value = base.DeserializeField(reader, serializationContext);
         // Strings can have null are always optional.
-        if (value != null || serializationContext.Type == typeof(string))
+        if (value is not null || serializationContext.Type == typeof(string))
         {
             return value;
         }
@@ -58,11 +58,11 @@ public class BehaviorControllerSerializer : ControllerSerializer
     }
 
     /// <inheritdoc />
-    protected override object ReadField(BinaryReader reader, ControllerSerializationContext serializationContext)
+    protected override object? ReadField(BinaryReader reader, ControllerSerializationContext serializationContext)
     {
-        string name = null;
+        string? name = null;
         var field = serializationContext.Member as FieldInfo;
-        if (field != null)
+        if (field is not null)
         {
             if (field.HasAttribute<OptionalAttribute>() && reader.BaseStream.Position == reader.BaseStream.Length)
             {
@@ -79,7 +79,7 @@ public class BehaviorControllerSerializer : ControllerSerializer
         // Save current position of stream. At the end, we compare the size with the number of bytes read for validation purposes.
         long startPos = reader.BaseStream.Position;
 
-        if (field != null && !string.IsNullOrEmpty(name) && reader.SkipMember(field, name))
+        if (field is not null && reader.SkipMember(field, name ?? field.Name))
         {
             // The property must be skipped, so revert stream back to the start position.
             reader.BaseStream.Position = startPos - 4;
@@ -90,7 +90,7 @@ public class BehaviorControllerSerializer : ControllerSerializer
         long dataSize = expectedPosition - reader.BaseStream.Position;
         using var regionStream = new RegionStream(reader.BaseStream, dataSize);
         using var regionReader = new BinaryReader(regionStream, FileEncoding.Default, true);
-        object retVal = base.ReadField(regionReader, serializationContext);
+        object? retVal = base.ReadField(regionReader, serializationContext);
         reader.BaseStream.EnsureStreamPosition(expectedPosition, name ?? serializationContext.Name);
         return retVal;
     }
@@ -119,7 +119,7 @@ public class BehaviorControllerSerializer : ControllerSerializer
     }
 
     /// <inheritdoc />
-    protected override void SerializeField(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    protected override void SerializeField(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
         // If the value is null, the property has be optional, otherwise throw error.
         if (value == null && serializationContext.Type != typeof(string))
@@ -137,7 +137,7 @@ public class BehaviorControllerSerializer : ControllerSerializer
     }
 
     /// <inheritdoc />
-    protected override void WriteField(BinaryWriter writer, ControllerSerializationContext serializationContext, object value)
+    protected override void WriteField(BinaryWriter writer, ControllerSerializationContext serializationContext, object? value)
     {
         // Write size 0. We don't know actual the size yet.
         writer.Write(0);
