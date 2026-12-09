@@ -60,9 +60,9 @@ public class ControllerConfigurer : IServiceCollectionProvider
         where T : IControllerAssembly
     {
         // TODO: eventually, remove the concrete registration.
-        _serviceCollection.TryAddSingleton(controllerAssembly);
+        _serviceCollection.TryAddSingleton(typeof(T), s => controllerAssembly(s));
 
-        _serviceCollection.TryAddSingleton<IControllerAssembly>(s => controllerAssembly(s));
+        _serviceCollection.TryAddSingleton<IControllerAssembly>(s => s.GetRequiredService<T>());
         _serviceCollection.TryAddSingleton(s => s.GetRequiredService<IControllerAssembly>().HelpText);
 
         return _configurer;
