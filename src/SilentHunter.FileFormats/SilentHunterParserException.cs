@@ -1,4 +1,5 @@
-﻿using System.Runtime.Serialization;
+﻿#nullable enable
+using System.Runtime.Serialization;
 
 namespace SilentHunter.FileFormats;
 
@@ -11,7 +12,7 @@ public class SilentHunterParserException : IOException
     /// Initializes a new instance of the <see cref="SilentHunterParserException" /> using specified <paramref name="message" />.
     /// </summary>
     /// <param name="message">The error message.</param>
-    public SilentHunterParserException(string message) : base(message)
+    public SilentHunterParserException(string? message) : base(message)
     {
     }
 
@@ -20,7 +21,7 @@ public class SilentHunterParserException : IOException
     /// </summary>
     /// <param name="message">The error message.</param>
     /// <param name="innerException">The inner exception.</param>
-    public SilentHunterParserException(string message, Exception innerException) : base(message, innerException)
+    public SilentHunterParserException(string? message, Exception? innerException) : base(message, innerException)
     {
     }
 

@@ -1,4 +1,5 @@
-﻿using System.Runtime.Serialization;
+﻿#nullable enable
+using System.Runtime.Serialization;
 using System.Text;
 
 namespace SilentHunter.FileFormats.Dat;
@@ -16,7 +17,7 @@ public class DatFileException : SilentHunterParserException
     /// <param name="fileOffset">The file offset where the exception occurred.</param>
     /// <param name="message">The error message.</param>
     /// <param name="innerException">The inner exception if any.</param>
-    public DatFileException(int chunkIndex, long chunkOffset, long fileOffset, string message, Exception innerException)
+    public DatFileException(int chunkIndex, long chunkOffset, long fileOffset, string? message, Exception? innerException)
         : base(message, innerException)
     {
         ChunkIndex = chunkIndex;
