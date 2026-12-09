@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats;
+﻿namespace SilentHunter.FileFormats;
 
 /// <summary>
 /// Describes means of loading/saving Silent Hunter files.

@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats.IO;
+﻿namespace SilentHunter.FileFormats.IO;
 
 internal static class StreamExtensions
 {

@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats.Extensions;
+﻿namespace SilentHunter.FileFormats.Extensions;
 
 internal static class Traverse
 {

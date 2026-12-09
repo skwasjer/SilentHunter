@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
+﻿namespace SilentHunter.FileFormats.Dat.Chunks.Partial;
 #if WIP
 public sealed class Unknown0Chunk : DatChunk
 {

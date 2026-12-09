@@ -1,5 +1,4 @@
-﻿#nullable enable
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using SilentHunter.FileFormats.Dat;
 using SilentHunter.FileFormats.Dat.Chunks;
 using SilentHunter.FileFormats.Off;

@@ -1,5 +1,4 @@
-﻿#nullable enable
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using SilentHunter.Controllers;
 using SilentHunter.FileFormats.Extensions;
 

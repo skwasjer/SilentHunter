@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats.IO;
+﻿namespace SilentHunter.FileFormats.IO;
 
 /// <summary>
 /// Describes a type that can be (de)serialized directly from a <see cref="Stream" />.

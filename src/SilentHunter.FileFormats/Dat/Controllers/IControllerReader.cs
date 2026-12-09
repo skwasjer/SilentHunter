@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats.Dat.Controllers;
+﻿namespace SilentHunter.FileFormats.Dat.Controllers;
 
 /// <summary>
 /// Reads controllers from a stream.

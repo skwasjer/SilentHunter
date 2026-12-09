@@ -1,5 +1,4 @@
-﻿#nullable enable
-namespace SilentHunter.FileFormats.Graphics;
+﻿namespace SilentHunter.FileFormats.Graphics;
 
 /// <summary>
 /// Provides a way to detect image format.
