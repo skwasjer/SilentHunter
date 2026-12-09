@@ -75,8 +75,9 @@ public class StringValueSerializerTests
     {
         using var ms = new MemoryStream(FileEncoding.Default.GetBytes(serialized));
         using var reader = new BinaryReader(ms, FileEncoding.Default);
+
         // Act
-        string actual = _sut.Deserialize(reader, _serializationContext);
+        string? actual = _sut.Deserialize(reader, _serializationContext);
 
         // Assert
         actual.Should().Be(expectedDeserialized);

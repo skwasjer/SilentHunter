@@ -104,7 +104,7 @@ public class UnknownChunkData
     /// </returns>
     public string ToString(string offsetFormat)
     {
-        string leadHex = null;
+        string? leadHex = null;
         if (offsetFormat.ToUpper() == "X")
         {
             leadHex = "0x";

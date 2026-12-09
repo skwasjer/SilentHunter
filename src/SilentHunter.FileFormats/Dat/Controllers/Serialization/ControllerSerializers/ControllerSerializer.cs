@@ -41,12 +41,12 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
     /// <param name="controller">The controller instance to populate with deserialized data.</param>
     public void Deserialize(Stream stream, Controller controller)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
 
-        if (controller == null)
+        if (controller is null)
         {
             throw new ArgumentNullException(nameof(controller));
         }
@@ -72,17 +72,17 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
 
     private void DeserializeFields(BinaryReader reader, ControllerSerializationContext serializationContext, object instance)
     {
-        if (reader == null)
+        if (reader is null)
         {
             throw new ArgumentNullException(nameof(reader));
         }
 
-        if (serializationContext == null)
+        if (serializationContext is null)
         {
             throw new ArgumentNullException(nameof(serializationContext));
         }
 
-        if (instance == null)
+        if (instance is null)
         {
             throw new ArgumentNullException(nameof(instance));
         }
@@ -143,12 +143,12 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
     /// <param name="controller">The controller instance to serialize.</param>
     public void Serialize(Stream stream, Controller controller)
     {
-        if (stream == null)
+        if (stream is null)
         {
             throw new ArgumentNullException(nameof(stream));
         }
 
-        if (controller == null)
+        if (controller is null)
         {
             throw new ArgumentNullException(nameof(controller));
         }
@@ -172,12 +172,12 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
 
     private void SerializeFields(BinaryWriter writer, ControllerSerializationContext serializationContext, object instance)
     {
-        if (writer == null)
+        if (writer is null)
         {
             throw new ArgumentNullException(nameof(writer));
         }
 
-        if (instance == null)
+        if (instance is null)
         {
             throw new ArgumentNullException(nameof(instance));
         }
@@ -227,9 +227,9 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
 
     private object ReadValue(BinaryReader reader, ControllerSerializationContext ctx)
     {
-        IControllerValueSerializer serializer = _serializers.FirstOrDefault(s => s.IsSupported(ctx));
-        object result = serializer?.Deserialize(reader, ctx);
-        if (result == null)
+        IControllerValueSerializer? serializer = _serializers.FirstOrDefault(s => s.IsSupported(ctx));
+        object? result = serializer?.Deserialize(reader, ctx);
+        if (result is null)
         {
             throw new NotImplementedException($"The specified type '{ctx.Type.FullName}' is not supported or implemented.");
         }
@@ -239,8 +239,8 @@ public class ControllerSerializer : IControllerSerializer, IControllerFieldSeria
 
     private void WriteValue(BinaryWriter writer, ControllerSerializationContext ctx, object value)
     {
-        IControllerValueSerializer serializer = _serializers.FirstOrDefault(s => s.IsSupported(ctx));
-        if (serializer == null)
+        IControllerValueSerializer? serializer = _serializers.FirstOrDefault(s => s.IsSupported(ctx));
+        if (serializer is null)
         {
             throw new NotImplementedException($"The specified type '{ctx.Type.FullName}' is not supported or implemented.");
         }
