@@ -1,4 +1,5 @@
-﻿using System.Runtime.Serialization;
+﻿#nullable enable
+using System.Runtime.Serialization;
 
 namespace SilentHunter.FileFormats.Sdl;
 
@@ -14,7 +15,7 @@ public class SdlFileException : SilentHunterParserException
     /// <param name="fileOffset">The file offset where the exception occurred.</param>
     /// <param name="message">The error message.</param>
     /// <param name="innerException">The inner exception if any.</param>
-    public SdlFileException(int itemIndex, long fileOffset, string message, Exception innerException)
+    public SdlFileException(int itemIndex, long fileOffset, string? message, Exception? innerException)
         : base(message, innerException)
     {
         ItemIndex = itemIndex;

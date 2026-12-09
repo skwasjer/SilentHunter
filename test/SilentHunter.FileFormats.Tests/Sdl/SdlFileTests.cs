@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
-using System.Text;
 using FluentAssertions.Specialized;
 using SilentHunter.Testing.Extensions;
 using SilentHunter.Testing.IO;
@@ -9,12 +8,7 @@ namespace SilentHunter.FileFormats.Sdl;
 
 public class SdlFileTests
 {
-    private readonly SdlFile _sut;
-
-    public SdlFileTests()
-    {
-        _sut = [];
-    }
+    private readonly SdlFile _sut = [];
 
     [Theory]
     [MemberData(nameof(TestCases))]
@@ -27,7 +21,7 @@ public class SdlFileTests
         }
 
         // Assert
-        _sut.Should().BeEquivalentTo(expectedSoundInfos.ToList());
+        _sut.Should().BeEquivalentTo([.. expectedSoundInfos]);
     }
 
     [Theory]
@@ -48,7 +42,7 @@ public class SdlFileTests
         }
 
         // Assert
-        _sut.Should().BeEquivalentTo(expectedSoundInfos.ToList());
+        _sut.Should().BeEquivalentTo([.. expectedSoundInfos]);
     }
 
     [Fact]
@@ -70,25 +64,29 @@ public class SdlFileTests
     [Fact]
     public async Task Given_null_stream_when_loading_should_throw()
     {
+        Stream? stream = null;
+
         // Act
-        Func<Task> act = () => _sut.LoadAsync(null);
+        Func<Task> act = () => _sut.LoadAsync(stream!);
 
         // Assert
         await act.Should()
             .ThrowAsync<ArgumentNullException>()
-            .WithParameterName("stream");
+            .WithParameterName(nameof(stream));
     }
 
     [Fact]
     public async Task Given_null_stream_when_saving_should_throw()
     {
+        Stream? stream = null;
+
         // Act
-        Func<Task> act = () => _sut.SaveAsync(null);
+        Func<Task> act = () => _sut.SaveAsync(stream!);
 
         // Assert
         await act.Should()
             .ThrowAsync<ArgumentNullException>()
-            .WithParameterName("stream");
+            .WithParameterName(nameof(stream));
     }
 
     [Fact]
@@ -374,30 +372,57 @@ public class SdlFileTests
 
         byte[] testData = GetSoundInfo();
 
-        yield return [new SoundInfoTestCase { Data = testData.Concat(new byte[] { 0, 1, 2, 3, 4, 5 }).ToArray(), ExpectedError = "The file appears invalid. Unexpected size specifier encountered." }];
+        yield return
+        [
+            new SoundInfoTestCase
+            {
+                Data =
+                [
+                    .. testData, 0, 1, 2, 3, 4, 5
+                ],
+                ExpectedError = "The file appears invalid. Unexpected size specifier encountered."
+            }
+        ];
 
-        testData = testData
+        testData =
+        [
+            .. testData,
             // Valid size.
-            .Concat(new byte[] { 0x10, 0x01, 0x0C, 0x01, 0x00, 0x00 })
-            .ToArray();
+            0x10, 0x01, 0x0C, 0x01, 0x00, 0x00
+        ];
 
         yield return
         [
             new SoundInfoTestCase
             {
                 // Expect 'SoundInfo'
-                Data = testData.Concat(Encoding.UTF8.GetBytes("NotSoundInfo\0")).ToArray(), ExpectedError = "The file appears invalid. Unexpected item header encountered."
+                Data =
+                [
+                    .. testData,
+                    .. "NotSoundInfo\0"u8.ToArray()
+                ],
+                ExpectedError = "The file appears invalid. Unexpected item header encountered."
             }
         ];
 
-        testData = testData.Concat(Encoding.UTF8.GetBytes("SoundInfo\0")).ToArray();
+        testData =
+        [
+            .. testData,
+            .. "SoundInfo\0"u8.ToArray()
+        ];
 
         yield return
         [
             new SoundInfoTestCase
             {
                 // Expect 'Name' property
-                Data = testData.Concat(new byte[] { 0, 1, 2, 3 }).Concat(Encoding.UTF8.GetBytes("NotN")).ToArray(), ExpectedError = "The file appears invalid. Expected property 'Name' but encountered 'NotN'."
+                Data =
+                [
+                    .. testData,
+                    0, 1, 2, 3,
+                    .. "NotN"u8.ToArray()
+                ],
+                ExpectedError = "The file appears invalid. Expected property 'Name' but encountered 'NotN'."
             }
         ];
     }
@@ -411,7 +436,7 @@ public class SdlFileTests
     private static Stream GetRequiredResourceStream(Assembly assembly, Type type, string resourceName)
     {
         return assembly.GetManifestResourceStream(type, resourceName)
-            ?? throw new InvalidOperationException($"Embedded SDL test data '{resourceName}' was not found.");
+         ?? throw new InvalidOperationException($"Embedded SDL test data '{resourceName}' was not found.");
     }
 }
 
